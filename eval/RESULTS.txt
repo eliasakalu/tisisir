@@ -6,25 +6,23 @@ Public report 1643: jwt_aud, jwt_jti (warning); the thread confirmed: aud held a
 Public report 1133: jwt_jti (warning); the thread confirmed: nothing (the thread ends without a cause)
 
 questions_dev.yaml
-  covered questions answered correctly: 45/45
-  covered questions sent to a person:   0/45
-  covered questions answered wrongly:   0/45
-  uncovered questions sent to a person: 25/25
+  covered questions answered correctly: 75/75
+  covered questions sent to a person:   0/75
+  covered questions answered wrongly:   0/75
+  uncovered questions sent to a person: 39/40
+    miss: 'what are the support hours' wanted none, got assertion_life
 
 questions_test.yaml
-  covered questions answered correctly: 19/30
-  covered questions sent to a person:   10/30
-  covered questions answered wrongly:   1/30
+  covered questions answered correctly: 22/30
+  covered questions sent to a person:   5/30
+  covered questions answered wrongly:   3/30
   uncovered questions sent to a person: 14/15
-    miss: 'where can we find our client secret' wanted secret, got none
-    miss: 'error invalid_assertion keeps coming back' wanted invalid_assertion, got none
-    miss: 'it says invalid transaction after refreshing the page' wanted invalid_transaction, got none
-    miss: 'want customer names in amharic script' wanted amharic, got none
-    miss: 'is the user data encrypted' wanted userinfo_enc, got which_claims
-    miss: 'is it safe to put the private key in our git repository' wanted store_key, got none
-    miss: 'somebody stole our private key' wanted leaked, got none
-    miss: 'server time is wrong does it matter' wanted clock, got none
-    miss: 'biometric login for high value transfers' wanted otp_bio, got none
-    miss: 'what papers do you need from us' wanted documents, got none
-    miss: 'is a photo of the licence accepted' wanted scan, got none
-    miss: 'what are the support hours' wanted none, got assertion_life
+    miss: 'why is my callback refused' wanted redirect, got consent_declined
+    miss: 'can we sign with ES256' wanted alg, got none
+    miss: 'how do i request the email and address' wanted claims, got which_claims
+    miss: 'name comes back in english but we need amharic' wanted amharic, got none
+    miss: 'purpose of state' wanted state, got none
+    miss: 'it works locally but not in production' wanted clock, got none
+    miss: 'what is needed before going live' wanted golive, got userinfo_enc
+    miss: 'how many weeks until we are connected' wanted howlong, got none
+    miss: 'can a customer have two fayda numbers' wanted none, got userinfo_enc

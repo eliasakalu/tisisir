@@ -14,5 +14,6 @@
 <p>{{ f.why }}</p><h3>How to fix it</h3><p>{{ f.fix }}</p>
 {% if f.python %}<details open><summary>Python</summary><pre tabindex="0"><code>{{ f.python }}</code></pre></details><details><summary>Node.js</summary><pre tabindex="0"><code>{{ f.node }}</code></pre></details>{% endif %}
 <details><summary>What we saw</summary><ul>{% for e in f.evidence %}<li><code>{{ e }}</code></li>{% endfor %}</ul><p class="small soft">Source: {{ source(f.source) }}</p></details></article>{% endfor %}{% endmacro %}
+{% macro guide(code,e) %}<section class="card"><h2>Steps to clear <code>{{ code }}</code></h2><p>{{ e.means }}</p><ol>{% for s in e.steps %}<li>{{ s }}</li>{% endfor %}</ol></section>{% endmacro %}
 {% macro source(k) %}{% set s=sources[k] %}{% if s.url %}<a href="{{ s.url }}" rel="noopener" target="_blank">{{ s.label }}</a>{% else %}{{ s.label }}{% endif %}{% endmacro %}
 {% macro vtag(v) %}<span class="tag {{ {'pass':'good','fix':'bad','human':'wait'}[v] }}">{{ {'pass':'Checked','fix':'Needs fixing','human':'A person will check'}[v] }}</span>{% endmacro %}

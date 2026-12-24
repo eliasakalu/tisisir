@@ -4,9 +4,9 @@
 {% macro nav(ep,text) %}<a href="{{ url_for(ep) }}"{% if request.endpoint==ep %} aria-current="page"{% endif %}>{{ text }}</a>{% endmacro %}
 <header class="bar"><div><a class="brand" href="{{ url_for('web.home') }}"><b lang="am">መንገድ</b>Menged</a>
 {% set u=user() %}{% if u %}<nav class="row bar-nav" aria-label="Main">
-{% if u.role=='partner' %}{{ nav('web.case','Progress') }}{{ nav('web.docs','Documents') }}{{ nav('web.build','Build') }}{{ nav('web.log','Read a log') }}{{ nav('web.ask','Ask') }}{{ nav('web.launch','Go live') }}
+{% if u.role=='partner' %}{{ nav('web.case','Progress') }}{{ nav('web.docs','Documents') }}{{ nav('web.build','Build') }}{{ nav('web.log','Read a log') }}{{ nav('web.ask','Ask') }}{{ nav('web.launch','Go live') }}{{ nav('web.errors','Error guide') }}
 {% else %}{{ nav('web.staff','Queue') }}{{ nav('web.staff_measures','Measures') }}{% endif %}</nav>
 <form method="post" action="{{ url_for('web.logout') }}"><input type="hidden" name="csrf" value="{{ csrf() }}"><button>Sign out</button></form>
-{% else %}<a href="{{ url_for('web.login') }}">Sign in</a>{% endif %}</div></header>
+{% else %}{{ nav('web.errors','Error guide') }}<a href="{{ url_for('web.login') }}">Sign in</a>{% endif %}</div></header>
 {% block demo %}{% endblock %}
 <main>{% for kind,m in get_flashed_messages(with_categories=true) %}<div class="flash {{ kind }}" role="status">{{ m }}</div>{% endfor %}{% block main %}{% endblock %}</main></body></html>

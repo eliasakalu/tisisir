@@ -55,7 +55,7 @@ def read_date(m, today):
         mo = int(g[f"m{i}"])
     if eth:
         return "ok", from_ethiopian(y, mo, d)
-    if not greg and today.year - 9 <= y <= today.year - 5:
+    if not greg and today.year - 9 <= y <= today.year - 2:
         # e.g. 2019 in 2026: a dead licence if Gregorian, a current one if Ethiopian. Do not guess.
         return "unclear", None
     if mo > 12 and i == "2":
@@ -67,8 +67,9 @@ def read_date(m, today):
 
 def find_date(text, today, near=None):
     """Return (state, date, words). With near, only a date right after that phrase counts."""
-    spots = [text[m.end(): m.end() + 60] for m in near.finditer(text)] if near else [text]
-    best = ("absent", None, None)
+    # Stop at "issued", or a licence with no end date would seem to have expired on its issue date.
+    spots = [re.split(r"(?i)\bissue", text[m.end(): m.end() + 60])[0] for m in near.finditer(text)] if near else [text]
+    best, good = ("absent", None, None), []
     for s in spots:
         for m in _DATE.finditer(s):
             try:
@@ -76,9 +77,15 @@ def find_date(text, today, near=None):
             except ValueError:
                 continue
             if state == "ok":
-                return "ok", d, m[0].strip()
+                if near:
+                    return "ok", d, m[0].strip()
+                good.append((d, m[0].strip()))
             if state == "unclear" and best[0] == "absent":
                 best = ("unclear", None, m[0].strip())
+    if good:
+        # A letter may mention its founding date or a planned launch. Its own date is the latest one not in the future.
+        past = [g for g in good if g[0] <= today]
+        return ("ok", *(max(past) if past else min(good)))
     return best
 
 

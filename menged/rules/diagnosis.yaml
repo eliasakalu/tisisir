@@ -43,6 +43,10 @@ rules:
     when: ['step == "authorize"', 'state missing']
     finding: {code: state, severity: warning, title: The state value is missing, why: "Without state, an attacker can trick a user into finishing someone else's sign-in.", fix: "Send a new random state each time and check it when the user returns.", source: guide}
 
+  - id: claims_undeclared
+    when: ['undeclared_claims present']
+    finding: {code: undeclared_claims, severity: warning, title: Your app asks for details you did not request, why: "It asked for {undeclared_claims}, which is not on your documents page. FaydaVerse reviews only what is listed there.", fix: "Remove it from the claims value, or add it to your request before you submit.", source: portal}
+
   # ---- token step: the envelope
   - id: token_body_json
     when: ['step == "token"', 'content_type_form == false']

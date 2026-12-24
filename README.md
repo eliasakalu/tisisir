@@ -44,7 +44,8 @@ The staff **Measures** page calculates all four from recorded events.
 A bank needs to know that a diagnosis is right, and why. So rules decide, and each result lists the facts behind it.
 The rule engine separates *missing* (we looked, it was not there) from *unknown* (we cannot tell), so a partial log
 never leads to a made-up cause. A language model is optional and off by default. It may only translate an approved
-answer, and its text is dropped if any code, number or address changes. See [docs/DESIGN.md](docs/DESIGN.md).
+answer, and its text is dropped if any code, number or address changes. The full documentation is
+[docs/Menged_Documentation.docx](docs/Menged_Documentation.docx).
 
 ## What has been measured
 
@@ -56,17 +57,15 @@ Full output is in [eval/RESULTS.txt](eval/RESULTS.txt). Run `python eval/run.py`
 | Two or three planted together: all found, nothing extra | 120 of 120 |
 | Correct requests with no false alarm | 20 of 20 |
 | Public forum failures with a confirmed cause | 2 of 2 named |
-| New questions our entries cover: answered correctly | 19 of 30 (10 went to a person, 1 was wrong) |
-| New questions they do not cover: sent to a person | 14 of 15 (1 was answered wrongly) |
+| New questions our entries cover | 22 of 30 right, 5 sent to a person, 3 wrong |
+| New questions they do not cover: sent to a person | 14 of 15 |
 
-Read these with care. The planted mistakes and the rules have the same author, so they show that the rules are
-consistent, not that they cover every real failure. Two forum cases are far too few to give a rate. FaydaVerse's
-anonymised partner questions are the test that matters. **No effect on the 14 days has been measured.** The
-numbers in demonstration mode are invented.
+The planted mistakes and the rules have the same author, so these figures show that the rules are consistent, not that
+they cover every real failure. No effect on the 14 days has been measured. Demonstration figures are invented.
 
 ## Before real use
 
-See [docs/PILOT.md](docs/PILOT.md) for what FaydaVerse must confirm and what is not built.
+Chapter 9 of the documentation lists what FaydaVerse must confirm and what is not built.
 
 ## Settings
 

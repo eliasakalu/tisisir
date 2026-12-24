@@ -31,7 +31,9 @@ def spent(case_id):
 
 def conformance(case_id):
     """What the institution's own app has shown against the test service. Practice runs do not count."""
-    rows = db.all("SELECT * FROM traces WHERE case_id=? AND sim=0 AND ok=1 ORDER BY id DESC LIMIT 200", case_id)
+    # A new key means new code or settings, so results from before it no longer prove anything.
+    rows = db.all("SELECT t.* FROM traces t JOIN clients c ON c.client_id=t.client_id "
+                  "WHERE t.case_id=? AND t.sim=0 AND t.ok=1 AND t.at>=c.key_at ORDER BY t.id DESC LIMIT 200", case_id)
     tokens = [r for r in rows if r["step"] == "token"]
     latest = {s: next((r for r in rows if r["step"] == s), None) for s in ("authorize", "token")}
     clean = all(r is not None and json.loads(r["findings"]) == [] for r in latest.values())

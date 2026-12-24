@@ -6,34 +6,21 @@ import re
 from datetime import datetime, timezone
 from urllib.parse import parse_qs, unquote, urlsplit
 
+import yaml
+
 from . import engine
 
 RULES = engine.load("diagnosis")
 # Forums and chat apps turn plain quotes into curly ones.
 QUOTES = str.maketrans({"\u201c": '"', "\u201d": '"', "\u2018": "'", "\u2019": "'"})
-KNOWN_ERRORS = {
-    "invalid_assertion", "invalid_assertion_type", "invalid_transaction", "invalid_redirect_uri",
-    "invalid_request", "invalid_grant", "invalid_client_id", "invalid_client", "invalid_token", "invalid_input",
-    "unsupported_pkce_challenge_method", "invalid_scope", "unknown_error", "invalid_dpop_proof",
-    "use_dpop_nonce", "invalid_claim", "invalid_acr",
-}
-# When a log shows only a code, list what could cause it and what to paste next.
-CANDIDATES = {
-    "invalid_assertion": (["iss or sub is not your client ID", "aud is not the exact token endpoint",
-                           "jti is missing or reused", "exp has passed or uses milliseconds",
-                           "the private key does not match the registered public key"],
-                          "the client_assertion value and the token endpoint address"),
-    "invalid_transaction": (["the code was already used", "the code expired", "the sign-in was interrupted"],
-                            "the full token request with its time, and any retries around it"),
-    "invalid_request": (["a required field is missing", "the body was sent as JSON", "the code is not valid"],
-                        "the token request body and its Content-Type header"),
-    "invalid_redirect_uri": (["a slash, http/https or host difference from the registered address"],
-                             "the redirect_uri you sent and the one you registered"),
-    "invalid_assertion_type": (["client_assertion_type is missing or misspelled"], "the token request body"),
-    "invalid_grant": (["the PKCE verifier does not match", "the code was used or expired"],
-                      "the token request body, with the code and verifier hidden"),
-    "invalid_token": (["the access token expired", "the ID token was sent instead"], "the userinfo request headers"),
-}
+ERRORS = yaml.safe_load((engine.RULES_DIR.parent / "kb" / "errors.yaml").read_text("utf-8"))
+_CODE = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(sorted(ERRORS, key=len, reverse=True)) + r")(?![A-Za-z0-9_])")
+
+
+def find_error(text):
+    """The first Fayda error code named in a text, or None."""
+    m = _CODE.search(text)
+    return m[1] if m else None
 
 
 def b64json(part):
@@ -120,7 +107,7 @@ def diagnose(facts):
 
 
 # ---------------------------------------------------------------- pasted logs
-_JWT = re.compile(r"eyJ[\w-]{5,}\.[\w-]+(?:\.[\w-]*)?")
+_JWT = re.compile(r"(?<![\w-])eyJ[\w-]{5,}\.[\w-]+(?:\.[\w-]*)?")
 _PRIVATE = re.compile(r"-----BEGIN (?:RSA |ENCRYPTED )?PRIVATE KEY-----|\"d\"\s*:\s*\"[\w-]{40,}\"")
 _TIME = re.compile(r"\b(20\d\d-\d\d-\d\d[T ]\d\d:\d\d:\d\d)(?:[.,]\d+)?\s*(Z|[+-]\d\d:?\d\d)?")
 _FIELDS = ("client_id", "redirect_uri", "grant_type", "response_type", "scope", "state", "code_challenge",
@@ -152,13 +139,12 @@ def read_log(text, client_id=None, registered=(), token_endpoint=None):
     if _PRIVATE.search(text):
         notes.append("Your paste contained a private key. It was not saved, but treat that key as leaked: "
                      "make a new pair and register the new public key.")
-    codes = [c for c in re.findall(r"\b(?:invalid|unsupported|unknown|use)_\w+", text) if c in KNOWN_ERRORS]
-    error = codes[0] if codes else None
+    error = find_error(text)
     vals = {n: _field(text, n) for n in _FIELDS}
-    if vals["code"] and (re.fullmatch(r"\d{3}|E\w+", vals["code"]) or vals["code"] in KNOWN_ERRORS):
+    if vals["code"] and (re.fullmatch(r"\d{3}|E\w+", vals["code"]) or vals["code"] in ERRORS):
         vals["code"] = None  # "status code: 400" is not an authorization code
-    url = re.search(r"https?://[^\s\"'<>]*authorize\?[^\s\"'<>]+", text)
-    urls_token = re.findall(r"https?://[^\s\"'<>?]*/token\b", text)
+    url = re.search(r"https?://[^\s\"'<>?]{1,300}authorize\?[^\s\"'<>]+", text)
+    urls_token = re.findall(r"https?://[^\s\"'<>?]{1,300}/token\b", text)
     is_token = bool(vals["grant_type"] or "client_assertion" in text or urls_token
                     or error in ("invalid_assertion", "invalid_transaction", "invalid_grant", "invalid_assertion_type"))
     if url:
@@ -200,15 +186,17 @@ def read_log(text, client_id=None, registered=(), token_endpoint=None):
             facts["verifier_state"] = "missing"
             facts.setdefault("content_type_form", True)
         endpoint = urls_token[0] if urls_token else token_endpoint
-        m = _JWT.search(text)
-        if m:
-            now = None
-            t = _TIME.search(text)
-            # Without a zone the time is ambiguous by hours, so it cannot prove expiry.
-            if t and t[2]:
-                now = datetime.fromisoformat((t[1].replace(" ", "T")) + t[2].replace("Z", "+00:00")) \
-                    .astimezone(timezone.utc).timestamp()
-            facts.update(assertion_facts(m[0], endpoint, now))
+        found = _find_assertion(text)
+        if found:
+            facts.update(assertion_facts(found, endpoint))
+            # A log holds many times and we cannot tell which belongs to this request. Blame the
+            # clock only if every one of them agrees. A time without a zone proves nothing.
+            times = _log_times(text)
+            if times and facts.get("times_numeric") is not False:
+                if facts.get("jwt_exp") is not None:
+                    facts["expired_by"] = int(min(times) - facts["jwt_exp"])
+                if facts.get("jwt_iat") is not None:
+                    facts["iat_ahead_by"] = int(facts["jwt_iat"] - max(times))
         else:
             facts.update(_claims_from_text(text, endpoint))
         cid = vals["client_id"] or client_id
@@ -224,8 +212,36 @@ def read_log(text, client_id=None, registered=(), token_endpoint=None):
     findings = diagnose(facts)
     out = {"error": error, "findings": findings, "notes": notes, "facts": facts}
     if not any(f["severity"] == "error" for f in findings):
-        causes, need = CANDIDATES.get(error, ([], "the request you sent and the full error response"))
-        out["candidates"], out["need"] = causes, need
+        guide = ERRORS.get(error, {})
+        out["candidates"] = guide.get("causes", [])
+        out["need"] = guide.get("need", "the request you sent and the full error response")
+    out["guide"] = ERRORS.get(error)
+    return out
+
+
+def _find_assertion(text):
+    """The client assertion, never an access or ID token that happens to be in the same log."""
+    m = re.search(r"client_assertion[\"']?\s*(?:=>|[=:])\s*[\"']?", text)
+    if m:
+        j = _JWT.match(text, m.end())
+        if j:
+            return j[0]
+    for j in _JWT.finditer(text):
+        before = text[max(0, j.start() - 40): j.start()]
+        if not re.search(r"(?i)(?:id_token|access_token|refresh_token|bearer|userinfo)\W*$", before):
+            return j[0]
+    return None
+
+
+def _log_times(text):
+    out = []
+    for t in _TIME.finditer(text):
+        if t[2]:
+            try:
+                out.append(datetime.fromisoformat(t[1].replace(" ", "T") + t[2].replace("Z", "+00:00"))
+                           .astimezone(timezone.utc).timestamp())
+            except ValueError:
+                continue
     return out
 
 

@@ -142,8 +142,13 @@ def case():
 
 
 def uploaded(case_id):
-    return {r["doc"]: {**dict(r), "checks": json.loads(r["checks"])} for r in
-            db.all("SELECT id,doc,filename,checks,at FROM documents WHERE case_id=?", case_id)}
+    out = {}
+    for r in db.all("SELECT id,doc,filename,checks,at,dispute FROM documents WHERE case_id=?", case_id):
+        checks = json.loads(r["checks"])
+        if r["dispute"] and checks["verdict"] == "fix":
+            checks["verdict"] = "human"  # an objection sends the file to a person instead of blocking it
+        out[r["doc"]] = {**dict(r), "checks": checks}
+    return out
 
 
 def verdict(case):
@@ -209,8 +214,23 @@ def upload(doc):
     else:
         res = documents.check(doc, data, name, g.case)
         db.do("INSERT INTO documents(case_id,doc,filename,body,checks,at) VALUES(?,?,?,?,?,?) ON CONFLICT(case_id,doc) "
-              "DO UPDATE SET filename=excluded.filename,body=excluded.body,checks=excluded.checks,at=excluded.at",
+              "DO UPDATE SET filename=excluded.filename,body=excluded.body,checks=excluded.checks,at=excluded.at,dispute=NULL",
               g.case["id"], doc, name, data, db.js(res), db.now())
+    return redirect(url_for("web.docs") + "#" + doc)
+
+
+@bp.post("/case/dispute/<doc>")
+@need("partner")
+def dispute(doc):
+    """A check can be wrong. The institution may say so, and a person then decides."""
+    unlocked()
+    why = field("why", 500)
+    if len(why.split()) < 3:
+        flash("Say in a few words why the check is wrong.", "bad")
+    elif not db.do("UPDATE documents SET dispute=? WHERE case_id=? AND doc=?", why, g.case["id"], doc).rowcount:
+        abort(404)
+    else:
+        db.audit(g.user["email"], f"disputed the check on {doc}", g.case["id"])
     return redirect(url_for("web.docs") + "#" + doc)
 
 
@@ -266,7 +286,7 @@ def key():
     except (ValueError, KeyError, TypeError, IndexError, sandbox.jwt.PyJWTError):
         flash("That is not a usable public key. It must be an RSA key of 2048 bits or more, in JWK form.", "bad")
         return redirect(url_for("web.build"))
-    db.do("UPDATE clients SET jwk=? WHERE client_id=?", json.dumps(clean), own_client()["client_id"])
+    db.do("UPDATE clients SET jwk=?,key_at=? WHERE client_id=?", json.dumps(clean), db.now(), own_client()["client_id"])
     db.audit(g.user["email"], "registered a public key", g.case["id"])
     flash("Public key registered.", "good")
     return redirect(url_for("web.build"))
@@ -280,7 +300,7 @@ def redirects():
         try:
             p = urlsplit(u)
             ok = p.scheme in ("http", "https") and p.hostname and not p.fragment and p.username is None and "*" not in u
-            p.port
+            _ = p.port  # raises ValueError when the port is impossible
         except ValueError:
             ok = False
         if ok and p.scheme == "http" and p.hostname not in ("localhost", "127.0.0.1"):
@@ -300,7 +320,8 @@ def trace(tid):
     t = db.one("SELECT * FROM traces WHERE id=? AND case_id=?", tid, g.case["id"])
     if not t:
         abort(404)
-    return render_template("trace.html", t=t, facts=json.loads(t["facts"]), findings=explain(json.loads(t["findings"]), sandbox.client(t["client_id"])))
+    return render_template("trace.html", t=t, facts=json.loads(t["facts"]), findings=explain(json.loads(t["findings"]), sandbox.client(t["client_id"])),
+                           guide=diagnose.ERRORS.get(t["error"]))
 
 
 @bp.post("/case/practice")
@@ -324,6 +345,11 @@ def log():
         res["findings"] = explain(res["findings"], cl)
         text = diagnose.redact(raw[:60_000])
     return render_template("log.html", res=res, text=text)
+
+
+@bp.get("/errors")
+def errors():
+    return render_template("errors.html", errors=diagnose.ERRORS)
 
 
 @bp.route("/case/ask", methods=["GET", "POST"])

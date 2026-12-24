@@ -18,9 +18,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_open_stage ON stages(case_id, stage) WHERE
 CREATE TABLE IF NOT EXISTS submissions(id INTEGER PRIMARY KEY, case_id INTEGER NOT NULL REFERENCES cases(id),
   at REAL NOT NULL, outcome TEXT, decided REAL, by_rules INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS documents(id INTEGER PRIMARY KEY, case_id INTEGER NOT NULL REFERENCES cases(id),
-  doc TEXT NOT NULL, filename TEXT NOT NULL, body BLOB NOT NULL, checks TEXT NOT NULL, at REAL NOT NULL, UNIQUE(case_id, doc));
+  doc TEXT NOT NULL, filename TEXT NOT NULL, body BLOB NOT NULL, checks TEXT NOT NULL, at REAL NOT NULL, dispute TEXT, UNIQUE(case_id, doc));
 CREATE TABLE IF NOT EXISTS clients(client_id TEXT PRIMARY KEY, case_id INTEGER NOT NULL REFERENCES cases(id),
-  jwk TEXT, redirects TEXT NOT NULL DEFAULT '[]', sim INTEGER NOT NULL DEFAULT 0);
+  jwk TEXT, redirects TEXT NOT NULL DEFAULT '[]', sim INTEGER NOT NULL DEFAULT 0,
+  key_at REAL NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS auth_codes(code TEXT PRIMARY KEY, client_id TEXT NOT NULL, redirect_uri TEXT NOT NULL,
   challenge TEXT NOT NULL, person TEXT NOT NULL, claims TEXT NOT NULL, locales TEXT NOT NULL, nonce TEXT,
   at REAL NOT NULL, used INTEGER NOT NULL DEFAULT 0);
@@ -62,6 +63,9 @@ def init(path):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     c = connect(path)
     c.executescript(SCHEMA)
+    for table, col, kind in (("documents", "dispute", "TEXT"), ("clients", "key_at", "REAL NOT NULL DEFAULT 0")):
+        if col not in {r["name"] for r in c.execute(f"PRAGMA table_info({table})")}:  # databases made before this column
+            c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {kind}")
     c.commit()
     c.close()
     os.chmod(path, 0o600)

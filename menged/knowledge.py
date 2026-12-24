@@ -9,11 +9,12 @@ from collections import Counter
 
 import yaml
 
-from . import db
+from . import db, diagnose
 from .engine import RULES_DIR
 
 _KB = yaml.safe_load((RULES_DIR.parent / "kb" / "fayda.yaml").read_text("utf-8"))
-SOURCES = {**_KB["sources"], "confirm": {"label": "Not published. Confirm with FaydaVerse", "url": ""}}
+SOURCES = {**_KB["sources"], "confirm": {"label": "Not published. Confirm with FaydaVerse", "url": ""},
+           "errors": {"label": "Error guide in this portal", "url": "/errors"}}
 STOP = set("a an the is are was do does did i we my our you your it its this that to of for in on at with and or if can "
            "could should would will be been have has had what how why when where which who me us from as by not no get "
            "must should may mandatory required require possible allowed normal ever still now only just instead they them their gave say says "
@@ -64,7 +65,7 @@ def search(question, items=None):
         return []
     total = sum(idf(w) for w in q)
     out = []
-    for e, d in zip(items, docs):
+    for e, d in zip(items, docs, strict=True):
         n = sum(d.values())
         score = sum(idf(w) * d[w] * 2.2 / (d[w] + 1.2 * (0.25 + 0.75 * n / avg)) for w in q if w in d)
         # Cover: how much of what the person asked appears in the entry at all. A high score on
@@ -76,6 +77,14 @@ def search(question, items=None):
 
 def answer(question):
     """Return the entry that answers this, or None."""
+    # People also type the code with spaces, as in "invalid transaction".
+    spaced = {c.replace("_", " "): c for c in diagnose.ERRORS if c.count("_") and c != "unknown_error"}
+    low = " ".join(question.lower().split())
+    code = diagnose.find_error(question) or next((spaced[k] for k in sorted(spaced, key=len, reverse=True) if k in low), None)
+    if code:  # an exact error code is not a matter of likeness
+        e = diagnose.ERRORS[code]
+        return {"id": code, "title": code, "source": "errors", "label": SOURCES["errors"]["label"], "url": SOURCES["errors"]["url"],
+                "text": f"{e['means']} What to do: " + " ".join(f"{i}. {s}" for i, s in enumerate(e["steps"], 1))}
     hits = search(question)
     if not hits:
         return None

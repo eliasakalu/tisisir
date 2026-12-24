@@ -1,0 +1,122 @@
+# One entry for every error code Menged recognises, from the eSignet specification, the OAuth standards and
+# the test service. Fayda publishes no list of causes, so "causes" are what the protocol checks can reject.
+invalid_assertion:
+  step: token
+  means: Fayda could not accept the signed JWT that proves who you are.
+  causes: [iss or sub is not your client ID, aud is not the exact token endpoint, exp has passed or the times are in milliseconds, the private key does not match the registered public key, jti is missing or was used before]
+  steps: ["Decode the client_assertion you really sent. Do not decode one made for the test.", "Compare iss and sub with your client ID, and aud with the address you post to, letter by letter.", "Check that iat and exp have 10 digits and that exp is later than the server's time.", "Compare the start of n in the key your server loads with n in the registered public key.", "Create a new assertion for the next attempt, with a new jti."]
+  need: the client_assertion value and the token endpoint address
+invalid_assertion_type:
+  step: token
+  means: The server does not know what kind of assertion you sent.
+  causes: [client_assertion_type is missing, client_assertion_type is misspelled or encoded twice]
+  steps: ["Set client_assertion_type to urn:ietf:params:oauth:client-assertion-type:jwt-bearer.", "Send it as a form field beside client_assertion.", "Let your HTTP library encode it once. Do not encode it yourself first."]
+  need: the token request body
+invalid_transaction:
+  step: token
+  means: The sign-in was interrupted, or its code can no longer be used.
+  causes: [the code was already used, the code expired, the code came from another environment]
+  steps: ["Start a new sign-in, since an old code cannot be repaired.", "Exchange the code once, on the server, as soon as the user returns.", "Turn off automatic retries on this request.", "After success, redirect the user to a clean address so that a refresh does not send the code again."]
+  need: the full token request with its time, and any retries around it
+invalid_request:
+  step: token
+  means: A field is missing or could not be read. The Fayda guide also uses this code for an authorization code that is not valid.
+  causes: [a required field is missing, the body was sent as JSON, the code is not valid]
+  steps: ["Send the body as application/x-www-form-urlencoded.", "Check for all seven fields: grant_type, code, redirect_uri, client_id, client_assertion, client_assertion_type and code_verifier.", "Repeat with a fresh code."]
+  need: the token request body and its Content-Type header
+invalid_redirect_uri:
+  step: sign-in link or token
+  means: The redirect address does not match one you registered.
+  causes: ["a slash, http or https, port or host difference from the registered address", the token request used a different address from the sign-in link]
+  steps: ["Copy the registered address into configuration and use that one value in both requests.", "Do not build it from the incoming request, which often says http behind a proxy.", "Register each address you use, since wildcards are not accepted."]
+  need: the redirect_uri you sent and the one you registered
+invalid_grant:
+  step: token
+  means: The proof that ties this request to the original sign-in failed.
+  causes: [the PKCE verifier does not match, the code was used or expired]
+  steps: ["Store the original verifier in the user's session, not its hash.", "Keep one verifier for each sign-in, found by state, so that two tabs do not overwrite each other.", "If you run several servers, keep sessions in storage they share."]
+  need: the token request body, with the code and verifier hidden
+invalid_client_id:
+  step: sign-in link or token
+  means: The server has no client with this ID.
+  causes: [the ID was cut short or has extra spaces, a test ID was used in live or the reverse, the client is not active yet]
+  steps: ["Copy the client ID again from where it was issued.", "Check that the client ID and the endpoint addresses belong to the same environment.", "If both are right, ask FaydaVerse whether the client is active."]
+  need: the client_id you sent and the address you sent it to
+invalid_client:
+  step: token
+  means: The server could not recognise or authenticate your client.
+  causes: [the client ID is wrong for this environment, a client secret was sent where a signed assertion is needed]
+  steps: ["Check the client ID and the environment.", "Remove any client_secret and send client_assertion with its type."]
+  need: the token request body
+invalid_token:
+  step: user details
+  means: The access token was not accepted.
+  causes: [the access token expired, the ID token was sent instead, the token came from another environment]
+  steps: ["Use access_token from the token response, not id_token.", "Send it as Authorization, then Bearer, a space and the token.", "Call userinfo straight after the token response."]
+  need: the userinfo request headers
+invalid_scope:
+  step: sign-in link
+  means: The scope value was not accepted.
+  causes: [openid is missing, a scope is misspelled or not allowed for your client]
+  steps: ["Send openid profile email, or only openid for a yes or no check.", "Separate scopes with one space and encode the link once."]
+  need: the full sign-in link
+invalid_claim:
+  step: sign-in link
+  means: The claims value could not be read.
+  causes: [the JSON is not valid, the value was encoded twice, a claim name is misspelled]
+  steps: ["Build an object with userinfo and id_token keys.", "Turn it into JSON once, then encode it once.", "Decode your own link and check that the JSON opens."]
+  need: the full sign-in link
+invalid_acr:
+  step: sign-in link
+  means: The way of signing in that you asked for was not accepted.
+  causes: [the acr_values text is misspelled, your client is not allowed that method]
+  steps: ["Try without acr_values. If that works, the value is the cause.", "Ask FaydaVerse for the exact values your client may use."]
+  need: the full sign-in link
+unsupported_pkce_challenge_method:
+  step: sign-in link
+  means: The PKCE method was not accepted.
+  causes: [code_challenge_method is plain, code_challenge_method is missing]
+  steps: ["Send code_challenge_method=S256, with a capital S.", "Make the challenge from the SHA-256 hash of the verifier, in URL-safe Base64 with no = at the end."]
+  need: the full sign-in link
+invalid_pkce_challenge:
+  step: sign-in link
+  means: The PKCE challenge is missing or not valid.
+  causes: [code_challenge was not sent, the challenge is not URL-safe Base64]
+  steps: ["Hash the verifier with SHA-256 and encode it as URL-safe Base64 with no = at the end.", "Send it as code_challenge with method S256."]
+  need: the full sign-in link
+unsupported_response_type:
+  step: sign-in link
+  means: Fayda supports only the authorization code flow.
+  causes: ["response_type is token, id_token or missing"]
+  steps: ["Send response_type=code."]
+  need: the full sign-in link
+invalid_input:
+  step: any
+  means: A value has the wrong form.
+  causes: [a field is empty or too long, a value was encoded twice]
+  steps: ["Compare each field with the integration guide.", "Look for %25 in the request, which shows that something was encoded twice."]
+  need: the request you sent
+invalid_dpop_proof:
+  step: token or user details
+  means: The server expected a valid DPoP proof, an extra signature that binds a token to one client.
+  causes: [a DPoP header was sent but is not valid, your client is set up to need DPoP and your library does not support it]
+  steps: ["If you did not mean to use DPoP, remove the DPoP header.", "Ask FaydaVerse whether your client needs it. The Fayda guide does not mention it."]
+  need: the request headers
+use_dpop_nonce:
+  step: token or user details
+  means: The server wants the DPoP proof repeated with a value it supplied.
+  causes: [your client uses DPoP and left out the server's nonce]
+  steps: ["Read the DPoP-Nonce header in the response.", "Make a new proof that includes it and send the request again."]
+  need: the response headers
+access_denied:
+  step: return from sign-in
+  means: The user refused, or did not finish signing in. This is not a fault in your code.
+  causes: [the user pressed cancel or refused to share the details]
+  steps: ["Show a clear message and a button to try again.", "Explain why you ask for each detail, and ask for fewer."]
+  need: nothing more
+unknown_error:
+  step: any
+  means: Something failed on the server, and it gives no cause.
+  causes: [a temporary fault at Fayda, a request the server did not expect]
+  steps: ["Wait a minute and try once more with a new sign-in.", "Send the same request to the test service here. If it passes, your request is probably sound.", "If it continues, send FaydaVerse the exact time and your client ID. Never send a key or token."]
+  need: the exact time of the request

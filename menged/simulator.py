@@ -58,7 +58,7 @@ FAULTS = {
 def ensure_client(case_id):
     cid = f"practice-{case_id}"
     if not sandbox.client(cid):
-        db.do("INSERT INTO clients VALUES(?,?,?,?,1)", cid, case_id, None, json.dumps(["https://bank.example.test/callback"]))
+        db.do("INSERT INTO clients(client_id,case_id,jwk,redirects,sim) VALUES(?,?,?,?,1)", cid, case_id, None, json.dumps(["https://bank.example.test/callback"]))
     return cid
 
 

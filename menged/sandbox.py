@@ -61,6 +61,8 @@ def record(cl, step, error, facts):
     if cl:
         db.do("INSERT INTO traces(case_id,client_id,sim,step,ok,error,facts,findings,at) VALUES(?,?,?,?,?,?,?,?,?)",
               cl["case_id"], cl["client_id"], cl["sim"], step, 0 if error else 1, error, db.js(facts), db.js(findings), db.now())
+        db.do("DELETE FROM traces WHERE client_id=? AND id NOT IN (SELECT id FROM traces WHERE client_id=? ORDER BY id DESC LIMIT 500)",
+              cl["client_id"], cl["client_id"])
     return findings
 
 
@@ -82,6 +84,10 @@ def authorize():
             f["claims_valid"] = isinstance(claims, dict)
         except ValueError:
             f["claims_valid"] = False
+    wanted = claims.get("userinfo") if isinstance(claims, dict) else None
+    if cl and not cl["sim"] and isinstance(wanted, dict):
+        declared = json.loads(db.one("SELECT claims FROM cases WHERE id=?", cl["case_id"])["claims"])
+        f["undeclared_claims"] = ", ".join(sorted(set(wanted) - set(declared))) or None
     err = None
     if not cl:
         err = "invalid_client_id"
@@ -101,7 +107,7 @@ def authorize():
     if err:
         # Never redirect on a bad client or address: that would make an open redirect.
         return render_template("sandbox_error.html", error=err, findings=findings), 400
-    ask = sorted((claims.get("userinfo") or {}).keys()) if isinstance(claims.get("userinfo"), dict) else []
+    ask = sorted((wanted or {}).keys()) if isinstance(wanted, dict) else []
     if not ask and "profile" in q.get("scope", "").split():
         ask = ["birthdate", "gender", "name"]
     if not ask and "email" in q.get("scope", "").split():
@@ -217,6 +223,8 @@ def token():
         r.headers["Cache-Control"] = "no-store"
         return r, 400
     at = secrets.token_urlsafe(32)
+    for table, life in (("tokens", TOKEN_LIFE), ("auth_codes", 86400), ("jtis", 86400)):
+        db.do(f"DELETE FROM {table} WHERE at<?", now - life - 3600)
     db.do("INSERT INTO tokens VALUES(?,?,?,?,?,?)", at, cl["client_id"], row["person"], row["claims"], row["locales"], now)
     idt = {"iss": base(), "sub": _psut(cl["client_id"], row["person"]), "aud": cl["client_id"], "iat": int(now),
            "exp": int(now) + TOKEN_LIFE}
