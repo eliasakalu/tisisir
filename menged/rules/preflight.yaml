@@ -1,0 +1,38 @@
+# Verdicts: fix = the institution must change something; human = a reviewer decides.
+rules:
+  - id: empty
+    when: ['readable == false']
+    finding: {verdict: human, title: We could not read text in this file, fix: "It looks like a scan. A reviewer will read it, which takes longer. A PDF exported from Word is checked at once."}
+  - id: broken
+    when: ['readable missing']
+    finding: {verdict: fix, title: This file does not open, fix: "It may be damaged or protected by a password. Export it again and re-upload."}
+  - id: name
+    when: ['readable == true', 'name_found == false']
+    finding: {verdict: fix, title: The institution name is not in this document, fix: "We looked for {name}. Upload the right document, or correct the name on your profile."}
+  - id: tin
+    when: ['readable == true', 'tin_found == false']
+    finding: {verdict: fix, title: The TIN does not match, fix: "We looked for {tin}. Check the number on your profile and the document."}
+  - id: licence
+    when: ['readable == true', 'licence_found == false']
+    finding: {verdict: fix, title: The licence number does not match, fix: "We looked for {licence_no}. Check the number on your profile and the document."}
+  - id: expired
+    when: ['expiry_days < 0']
+    finding: {verdict: fix, title: This licence has expired, fix: "It ended on {expiry_date}. Upload the renewed licence."}
+  - id: expiring
+    when: ['expiry_days >= 0', 'expiry_days < 30']
+    finding: {verdict: human, title: This licence ends soon, fix: "It ends on {expiry_date}. A reviewer will decide whether to wait for the renewal."}
+  - id: expiry_unclear
+    when: ['readable == true', 'expiry_state == "unclear"']
+    finding: {verdict: human, title: The calendar of the end date is unclear, fix: "{expiry_text} could be Ethiopian or Gregorian. A reviewer will check. Writing E.C. or G.C. after the date avoids this."}
+  - id: expiry_absent
+    when: ['readable == true', 'expiry_state == "absent"']
+    finding: {verdict: human, title: We could not find an end date, fix: "A reviewer will check it."}
+  - id: letter_old
+    when: ['letter_age > $max_age']
+    finding: {verdict: fix, title: This letter is too old, fix: "It is dated {letter_date}. Upload one dated within {max_age} days."}
+  - id: letter_future
+    when: ['letter_age < 0']
+    finding: {verdict: fix, title: This letter has a future date, fix: "It is dated {letter_date}. Correct the date."}
+  - id: letter_undated
+    when: ['readable == true', 'letter_state in ["absent", "unclear"]']
+    finding: {verdict: human, title: We could not be sure of the letter date, fix: "A reviewer will check it."}

@@ -1,0 +1,193 @@
+# Root-cause rules for Fayda (eSignet, OpenID Connect) sign-in failures.
+# Order follows the order in which a server checks a request.
+# guide = VeriFayda 2.0 relying party guide; spec = MOSIP eSignet OpenAPI; rfc = OAuth/OIDC RFCs
+rules:
+  # ---- authorize step
+  - id: authorize_client_unknown
+    when: ['step == "authorize"', 'client_known == false']
+    finding: {title: The client ID is not registered, why: "The server has no client called {client_id}.", fix: "Copy the client ID exactly as issued. Test and live environments have different IDs.", source: spec}
+  - id: redirect_trailing_slash
+    when: ['redirect_diff == "trailing_slash"']
+    finding: {code: redirect_uri, title: The redirect address differs by one slash at the end, why: "You sent {redirect_uri} but registered {registered_redirect}. The match is exact.", fix: "Send {registered_redirect}, or register the other form too.", snippet: redirect, source: spec}
+  - id: redirect_scheme
+    when: ['redirect_diff == "scheme"']
+    finding: {code: redirect_uri, title: The redirect address mixes http and https, why: "You sent {redirect_uri} but registered {registered_redirect}. This often happens behind a proxy that ends HTTPS.", fix: "Set the redirect address from configuration instead of building it from the incoming request.", snippet: redirect, source: spec}
+  - id: redirect_other
+    when: ['redirect_diff in ["host", "port", "path", "case", "query"]']
+    finding: {code: redirect_uri, title: The redirect address does not match, why: "You sent {redirect_uri} but registered {registered_redirect}. The {redirect_diff} part differs.", fix: "Send {registered_redirect}, or register the address you want to use.", snippet: redirect, source: spec}
+  - id: authorize_redirect_missing
+    when: ['step == "authorize"', 'redirect_uri missing']
+    finding: {code: redirect_uri, title: The redirect address is missing, why: "The server does not know where to send the user back.", fix: "Add redirect_uri with a registered address.", snippet: redirect, source: spec}
+  - id: response_type_bad
+    when: ['step == "authorize"', 'response_type != "code"']
+    finding: {code: response_type, title: The response type must be code, why: "You sent response_type={response_type}. Fayda supports only the authorization code flow.", fix: "Send response_type=code.", source: spec}
+  - id: response_type_missing
+    when: ['step == "authorize"', 'response_type missing']
+    finding: {code: response_type, title: The response type is missing, why: "Fayda supports only the authorization code flow and needs you to ask for it.", fix: "Send response_type=code.", source: spec}
+  - id: scope_without_openid
+    when: ['step == "authorize"', 'scope_has_openid == false']
+    finding: {code: scope, title: The scope must include openid, why: "Without openid this is not an OpenID Connect sign-in.", fix: "Send scope=openid profile email, or only openid for a yes/no check.", source: guide}
+  - id: pkce_challenge_missing
+    when: ['step == "authorize"', 'code_challenge missing']
+    finding: {code: pkce_challenge, title: The PKCE challenge is missing, why: "Fayda requires PKCE, which ties the sign-in to the app that started it.", fix: "Create a random verifier, hash it with SHA-256 and send the result as code_challenge.", snippet: pkce, source: guide}
+  - id: pkce_method_bad
+    when: ['step == "authorize"', 'code_challenge present', 'code_challenge_method != "S256"']
+    finding: {code: pkce_method, title: The PKCE method must be S256, why: "You sent code_challenge_method={code_challenge_method}.", fix: "Send code_challenge_method=S256 and hash the verifier.", snippet: pkce, source: guide}
+  - id: pkce_method_missing
+    when: ['step == "authorize"', 'code_challenge present', 'code_challenge_method missing']
+    finding: {code: pkce_method, title: The PKCE method is missing, why: "Without it a server may treat the challenge as plain text.", fix: "Send code_challenge_method=S256.", snippet: pkce, source: guide}
+  - id: claims_not_json
+    when: ['step == "authorize"', 'claims_valid == false']
+    finding: {code: claims, title: The claims value is not valid JSON, why: "The claims parameter could not be read. A common cause is encoding it twice or not at all.", fix: "Build the object, turn it into JSON once, then URL-encode it once.", source: guide}
+  - id: state_missing
+    when: ['step == "authorize"', 'state missing']
+    finding: {code: state, severity: warning, title: The state value is missing, why: "Without state, an attacker can trick a user into finishing someone else's sign-in.", fix: "Send a new random state each time and check it when the user returns.", source: guide}
+
+  # ---- token step: the envelope
+  - id: token_body_json
+    when: ['step == "token"', 'content_type_form == false']
+    finding: {code: content_type, title: The token request was not sent as a form, why: "You sent {content_type}. The token endpoint reads only application/x-www-form-urlencoded.", fix: "Send the fields as form data, not JSON.", snippet: form, source: guide}
+  - id: grant_type_bad
+    when: ['step == "token"', 'content_type_form == true', 'grant_type != "authorization_code"']
+    finding: {code: grant_type, title: The grant type is wrong, why: "You sent grant_type={grant_type}.", fix: "Send grant_type=authorization_code.", snippet: form, source: guide}
+  - id: grant_type_missing
+    when: ['step == "token"', 'content_type_form == true', 'grant_type missing']
+    finding: {code: grant_type, title: The grant type is missing, why: "The server cannot tell what you are asking for.", fix: "Send grant_type=authorization_code.", snippet: form, source: guide}
+  - id: token_client_unknown
+    when: ['step == "token"', 'client_known == false']
+    finding: {code: client_unknown, title: The client ID is not registered, why: "The server has no client called {client_id}.", fix: "Use the same client ID in the sign-in link and in the token request.", source: spec}
+  - id: code_missing
+    when: ['step == "token"', 'content_type_form == true', 'code_state == "missing"']
+    finding: {code: auth_code_missing, title: The authorization code is missing, why: "The token request carried no code.", fix: "Read code from the query string of your redirect address and pass it on.", snippet: form, source: guide}
+  - id: code_used
+    when: ['step == "token"', 'code_state == "used"']
+    finding: {code: auth_code_used, title: The authorization code was already used, why: "Each code works once. A page refresh or an automatic retry often sends it again.", fix: "Exchange the code once, save the session, then redirect the user to a clean address.", source: rfc}
+  - id: code_expired
+    when: ['step == "token"', 'code_state == "expired"']
+    finding: {code: auth_code_expired, title: The authorization code expired, why: "It was {code_age} seconds old. Codes live only briefly.", fix: "Exchange the code as soon as the user returns, on the server.", source: rfc}
+  - id: code_unknown
+    when: ['step == "token"', 'code_state == "unknown"']
+    finding: {code: auth_code_unknown, title: The authorization code is not recognised, why: "It was not issued to this client by this environment. It may be cut short or decoded twice.", fix: "Pass the code unchanged, and make sure sign-in and token requests use the same environment.", source: guide}
+  - id: client_secret_sent
+    when: ['step == "token"', 'client_secret_present == true', 'assertion_state == "missing"']
+    finding: {code: client_secret, title: You sent a client secret instead of a signed assertion, why: "Fayda does not use client secrets. It accepts only private_key_jwt.", fix: "Sign a short JWT with your private key and send it as client_assertion.", snippet: assertion, source: spec}
+  - id: assertion_missing
+    when: ['step == "token"', 'content_type_form == true', 'assertion_state == "missing"']
+    unless_found: [client_secret]
+    finding: {code: assertion_missing, title: The client assertion is missing, why: "Fayda checks who you are with a JWT signed by your private key.", fix: "Create the JWT and send it as client_assertion.", snippet: assertion, source: spec}
+  - id: assertion_type_bad
+    when: ['step == "token"', 'assertion_type_ok == false', 'assertion_state != "missing"']
+    finding: {code: assertion_type, title: The assertion type is missing or wrong, why: "The server does not know how to read your client_assertion.", fix: "Send client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer.", snippet: assertion, source: guide}
+
+  # ---- token step: inside the signed assertion
+  - id: assertion_malformed
+    when: ['assertion_state == "malformed"']
+    finding: {code: assertion_malformed, title: The client assertion is not a readable JWT, why: "A JWT has three parts separated by dots. This one could not be decoded.", fix: "Send the full output of your JWT library, with no quotes, spaces or line breaks.", snippet: assertion, source: spec}
+  - id: alg_bad
+    when: ['jwt_alg present', 'jwt_alg != "RS256"']
+    finding: {code: jwt_alg, title: The assertion must be signed with RS256, why: "Yours says {jwt_alg}. HS256 usually means a text secret was used in place of your private key.", fix: "Sign with your RSA private key and set the algorithm to RS256.", snippet: assertion, source: guide}
+  - id: iss_missing
+    when: ['jwt_iss missing']
+    finding: {code: jwt_iss, title: The iss claim is missing, why: "iss says who created the assertion.", fix: "Set iss to your client ID.", snippet: assertion, source: spec}
+  - id: iss_wrong
+    when: ['jwt_iss present', 'client_id present', 'jwt_iss != $client_id']
+    finding: {code: jwt_iss, title: The iss claim is not your client ID, why: "iss is {jwt_iss} but your client ID is {client_id}.", fix: "Set both iss and sub to your client ID, not your company name or website.", snippet: assertion, source: spec}
+  - id: sub_missing
+    when: ['jwt_sub missing']
+    finding: {code: jwt_sub, title: The sub claim is missing, why: "sub must name your client.", fix: "Set sub to your client ID.", snippet: assertion, source: spec}
+  - id: sub_wrong
+    when: ['jwt_sub present', 'client_id present', 'jwt_sub != $client_id']
+    finding: {code: jwt_sub, title: The sub claim is not your client ID, why: "sub is {jwt_sub} but your client ID is {client_id}. It must not be the user.", fix: "Set sub to your client ID.", snippet: assertion, source: spec}
+  - id: iss_sub_differ
+    when: ['client_id unknown', 'jwt_iss present', 'jwt_sub present', 'jwt_iss != $jwt_sub']
+    finding: {code: jwt_iss_sub_differ, title: iss and sub must be the same, why: "iss is {jwt_iss} and sub is {jwt_sub}. Both must be your client ID.", fix: "Set both to your client ID.", snippet: assertion, source: spec}
+  - id: aud_missing
+    when: ['jwt_aud missing']
+    finding: {code: jwt_aud, title: The aud claim is missing, why: "aud says which server the assertion is for.", fix: "Set aud to the full token endpoint address.", snippet: assertion, source: spec}
+  - id: aud_wrong
+    when: ['jwt_aud present', 'token_endpoint present', 'aud_ok == false']
+    finding: {code: jwt_aud, title: The aud claim is not the token endpoint, why: "aud is {jwt_aud} but must be {token_endpoint}.", fix: "Set aud to the exact address you post the token request to.", snippet: assertion, source: guide}
+  - id: exp_missing
+    when: ['jwt_exp missing']
+    finding: {code: jwt_exp, title: The exp claim is missing, why: "Without exp the assertion would never expire.", fix: "Set exp to a few minutes from now, in seconds.", snippet: assertion, source: spec}
+  - id: iat_missing
+    when: ['jwt_iat missing']
+    finding: {code: jwt_iat, title: The iat claim is missing, why: "iat says when the assertion was made.", fix: "Set iat to the current time in seconds.", snippet: assertion, source: spec}
+  - id: times_not_numbers
+    when: ['times_numeric == false']
+    finding: {code: jwt_time_type, title: The times in the assertion are not whole numbers, why: "exp and iat must be numbers, not text or dates.", fix: "Use seconds since 1970 as a whole number.", snippet: assertion, source: rfc}
+  - id: milliseconds
+    when: ['jwt_exp > 100000000000']
+    set: {time_in_ms: true}
+  - id: milliseconds_iat
+    when: ['jwt_iat > 100000000000']
+    set: {time_in_ms: true}
+  - id: times_ms
+    when: ['time_in_ms == true']
+    finding: {code: jwt_milliseconds, title: The times are in milliseconds, why: "iat is {jwt_iat} and exp is {jwt_exp}. JWT times are in seconds, so yours land thousands of years ahead.", fix: "Divide by 1000 and round down. In JavaScript: Math.floor(Date.now() / 1000).", snippet: assertion, source: rfc}
+  - id: exp_before_iat
+    when: ['jwt_exp <= $jwt_iat']
+    unless_found: [jwt_milliseconds]
+    finding: {code: jwt_exp, title: The assertion expires before it starts, why: "exp ({jwt_exp}) is not after iat ({jwt_iat}).", fix: "Set exp to iat plus 300 seconds.", snippet: assertion, source: spec}
+  - id: assertion_expired
+    when: ['expired_by > 0']
+    unless_found: [jwt_milliseconds, jwt_exp]
+    finding: {code: jwt_exp, title: The assertion had already expired, why: "It expired {expired_by} seconds before the server received it. Either it was reused or your server clock is slow.", fix: "Create a new assertion for every request and keep the server clock synced with NTP.", snippet: assertion, source: guide}
+  - id: iat_future
+    when: ['iat_ahead_by > 30']
+    unless_found: [jwt_milliseconds]
+    finding: {code: jwt_clock, title: Your server clock is fast, why: "The assertion was made {iat_ahead_by} seconds in the future.", fix: "Sync the server clock with NTP, for example with chrony.", source: rfc}
+  - id: exp_too_long
+    when: ['jwt_lifetime > 7200']
+    unless_found: [jwt_milliseconds]
+    finding: {code: jwt_lifetime, severity: warning, title: The assertion lives too long, why: "It is valid for {jwt_lifetime} seconds. The Fayda guide suggests about 2 hours at most.", fix: "Use 300 seconds. You create a new one each time anyway.", snippet: assertion, source: guide}
+  # Sources disagree on jti: the current eSignet spec requires it, while a MOSIP maintainer called it
+  # optional in 2024. The test service is strict, but a pasted log cannot prove it was the cause.
+  - id: jti_missing
+    when: ['jwt_jti missing', 'strict_jti == true']
+    finding: {code: jwt_jti, title: The jti claim is missing, why: "The current eSignet specification requires a unique ID in each assertion. The Fayda guide does not mention it, so it is easy to miss.", fix: "Add jti with a new random UUID each time.", snippet: assertion, source: spec}
+  - id: jti_missing_in_log
+    when: ['jwt_jti missing', 'strict_jti unknown']
+    finding: {code: jwt_jti, severity: warning, title: The jti claim is missing, why: "The current eSignet specification requires it, but some servers accept requests without it. This may or may not be your cause.", fix: "Add jti with a new random UUID each time. It is safe to send either way.", snippet: assertion, source: spec}
+  - id: jti_reused
+    when: ['jti_reused == true']
+    finding: {code: jwt_jti, title: The assertion was used before, why: "This jti has already been seen. Each assertion must be new.", fix: "Build the assertion inside the token request function instead of once at start-up.", snippet: assertion, source: spec}
+  - id: signature_bad
+    when: ['signature_ok == false', 'jwt_alg == "RS256"']
+    finding: {code: jwt_signature, title: The signature does not match your registered key, why: "The assertion was signed with a different private key from the one whose public half you registered.", fix: "Check which key the server loads. Test and live need separate keys. If the key changed, register the new public key.", snippet: key, source: guide}
+
+  # ---- token step: PKCE
+  - id: verifier_missing
+    when: ['step == "token"', 'content_type_form == true', 'verifier_state == "missing"']
+    finding: {code: pkce_verifier, title: The PKCE verifier is missing, why: "You sent a challenge when sign-in started, so the token request must carry the verifier.", fix: "Keep the verifier in the user's session and send it as code_verifier.", snippet: pkce, source: guide}
+  - id: verifier_is_challenge
+    when: ['verifier_state == "sent_challenge"']
+    finding: {code: pkce_verifier, title: You sent the challenge in place of the verifier, why: "The token request needs the original random text, not its hash.", fix: "Store the verifier before hashing it and send that.", snippet: pkce, source: guide}
+  - id: verifier_mismatch
+    when: ['verifier_state == "mismatch"']
+    finding: {code: pkce_verifier, title: The PKCE verifier does not match, why: "It is not the one that made the challenge. The session may have been lost, or a second sign-in overwrote it.", fix: "Store the verifier per sign-in, keyed by state, in storage that all your servers share.", snippet: pkce, source: guide}
+
+  # ---- userinfo step
+  - id: bearer_missing
+    when: ['step == "userinfo"', 'bearer_state == "missing"']
+    finding: {code: bearer, title: The access token is missing, why: "The request had no Authorization header, or it did not start with Bearer.", fix: "Send Authorization: Bearer followed by the access token.", snippet: userinfo, source: guide}
+  - id: bearer_id_token
+    when: ['step == "userinfo"', 'bearer_state == "id_token"']
+    finding: {code: bearer, title: You sent the ID token in place of the access token, why: "The two look alike, but userinfo accepts only the access token.", fix: "Use access_token from the token response.", snippet: userinfo, source: guide}
+  - id: bearer_expired
+    when: ['step == "userinfo"', 'bearer_state == "expired"']
+    finding: {code: bearer, title: The access token expired, why: "It is past its lifetime.", fix: "Call userinfo straight after the token response, or start a new sign-in.", source: spec}
+  - id: bearer_unknown
+    when: ['step == "userinfo"', 'bearer_state == "unknown"']
+    finding: {code: bearer, title: The access token is not recognised, why: "This environment did not issue it.", fix: "Check that token and userinfo requests go to the same environment.", source: spec}
+
+  # ---- pasted logs with an error code but no decisive evidence
+  - id: tls_problem
+    when: ['log_hint == "tls"']
+    finding: {code: tls, title: Your server does not trust the HTTPS certificate, why: "The connection failed before any request was sent, so this is not a Fayda rejection.", fix: "Update the CA certificates on the server, or add your company proxy's certificate. Do not turn verification off.", source: general}
+  - id: network_problem
+    when: ['log_hint == "network"']
+    finding: {code: network, title: Your server could not reach Fayda, why: "The connection timed out, was refused or the name did not resolve.", fix: "Ask your network team to allow outbound HTTPS to the Fayda address, then test from the server itself.", source: general}
+  - id: cors_problem
+    when: ['log_hint == "cors"']
+    finding: {code: cors, title: The browser is calling the token endpoint, why: "A CORS error means the request came from a web page. Your private key must never be there.", fix: "Move the token and userinfo calls to your server.", source: guide}

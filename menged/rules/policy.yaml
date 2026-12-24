@@ -1,0 +1,32 @@
+# What each kind of institution must provide.
+# ASSUMPTION: FaydaVerse has not published this list. These are placeholders to be replaced
+# with the real list during immersion. Changing this file changes the portal; no code changes.
+status: assumption
+kinds:
+  bank: {label: Bank, docs: [request_letter, nbe_licence, tin_certificate, data_protection]}
+  microfinance: {label: Microfinance institution, docs: [request_letter, nbe_licence, tin_certificate, data_protection]}
+  insurer: {label: Insurance company, docs: [request_letter, nbe_licence, tin_certificate, data_protection]}
+  payment: {label: Payment or wallet provider, docs: [request_letter, nbe_licence, tin_certificate, data_protection]}
+  agency: {label: Government agency, docs: [request_letter, mandate, data_protection]}
+  company: {label: Other company, docs: [request_letter, trade_licence, tin_certificate, data_protection]}
+docs:
+  request_letter: {label: Request letter, help: "On letterhead, signed, saying which service will use Fayda. Dated within 90 days.", max_age: 90}
+  nbe_licence: {label: National Bank licence, help: "Current licence showing the licence number.", licence: true, expiry: true}
+  trade_licence: {label: Trade licence, help: "Current licence showing the licence number and renewal date.", licence: true, expiry: true}
+  tin_certificate: {label: TIN certificate, help: "Shows your 10-digit taxpayer number.", tin: true}
+  mandate: {label: Founding proclamation or mandate, help: "The law or letter that sets up your agency."}
+  data_protection: {label: Data protection statement, help: "How you store, limit and delete the Fayda data you receive."}
+claims:
+  name: {label: Full name}
+  birthdate: {label: Date of birth}
+  gender: {label: Gender}
+  phone_number: {label: Phone number}
+  email: {label: Email}
+  address: {label: Address}
+  picture: {label: Photo, sensitive: true}
+  individual_id: {label: Fayda number, sensitive: true}
+# When every check passes with nothing for a person to judge, accept without waiting in the queue.
+# Going live always needs a person, whatever this says.
+auto_accept_documents: true
+# Days a stage may take before it is flagged. Together they aim at well under 14.
+targets: {documents: 2, review: 1, build: 4, launch: 1}

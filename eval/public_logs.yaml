@@ -1,0 +1,20 @@
+# Failures reported on the public MOSIP community forum, rebuilt from the details given there.
+# Long identifiers are shortened. "confirmed" is what the thread itself established.
+- id: 1228
+  confirmed: signed with HS256 where the registered key was RS256 (named by a MOSIP maintainer)
+  log: |
+    {“alg”: “HS256”, “typ”: “JWT”}
+    {“sub”: “client-a”, “iss”: “client-a”, “aud”: “https://esignet.collab.mosip.net/v1/esignet/oauth/token”, “exp”: 1712917120, “iat”: 1712913520}
+    {error: ‘invalid_assertion’, error_description: ‘invalid_assertion’}
+- id: 1643
+  confirmed: aud held an IP address and an older path, the server expected another address
+  log: |
+    POST http://localhost:8088/v1/esignet/oauth/v2/token
+    {"iss": "client-b", "sub": "client-b", "aud": "http://172.29.108.111:8088/v1/esignet/oauth/token", "iat": 1712913520, "exp": 1712917120}
+    invalid_assertion
+- id: 1133
+  confirmed: nothing (the thread ends without a cause)
+  log: |
+    POST http://152.67.8.144:8088/v1/esignet/oauth/v2/token
+    {"iss": "healthservices", "sub": "healthservices", "aud": "http://152.67.8.144:8088/v1/esignet/oauth/v2/token", "iat": 1712913520, "exp": 1712917120}
+    AxiosError: Request failed with status code 400, code: ERR_BAD_REQUEST

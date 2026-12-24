@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% block main %}<div class="narrow"><h1>Sign in</h1><form method="post" class="card">{{ p.tok() }}
+<label>Email<input type="email" name="email" required value="{{ email }}" autocomplete="username"></label>
+<label>Password<input type="password" name="password" required autocomplete="current-password"></label>
+<div class="row"><button>Sign in</button><a href="{{ url_for('web.register') }}">Create an account</a></div></form></div>{% endblock %}

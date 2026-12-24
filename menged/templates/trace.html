@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% block main %}<p><a href="{{ url_for('web.build') }}">Back to build and test</a></p>
+{% set errs=findings|selectattr('severity','equalto','error')|list|length %}
+<h1>{% if t.ok %}This request passed{% elif errs==1 %}One thing is wrong{% else %}{{ errs }} things are wrong{% endif %}</h1>
+<p>{% if not t.ok %}Fayda's answer would only be <code>{{ t.error }}</code>.{% if errs>1 %} All the causes are listed, so you can fix them in one go.{% endif %}{% elif findings %}It works, but clear the warnings before you go live.{% else %}Nothing to change.{% endif %}{% if t.sim %} <span class="tag">Practice</span>{% endif %}</p>
+{{ p.causes(findings) }}
+<details class="card"><summary>What we received</summary><dl class="gap">{% for k,v in facts.items() %}<dt>{{ k|replace('_',' ') }}</dt><dd><code>{{ 'missing' if v is none else v }}</code></dd>{% endfor %}</dl><p class="small soft gap">Signatures, codes and verifiers are never stored.</p></details>{% endblock %}

@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% block main %}<div class="narrow"><h1>Start connecting</h1><form method="post" class="card">{{ p.tok() }}
+<label>Institution name<small>As written on your licence.</small><input name="name" required maxlength="300" value="{{ v.name }}" autocomplete="organization"></label>
+<label>Kind of institution<select name="kind" required>{% for k,x in kinds.items() %}<option value="{{ k }}"{% if v.kind==k %} selected{% endif %}>{{ x.label }}</option>{% endfor %}</select></label>
+<label>Your name<input name="person" required value="{{ v.person }}" autocomplete="name"></label>
+<label>Work email<input type="email" name="email" required value="{{ v.email }}" autocomplete="email"></label>
+<label>Password<small>At least 10 characters.</small><input type="password" name="password" required minlength="10" autocomplete="new-password"></label>
+<div class="row"><button>Create account</button></div></form></div>{% endblock %}

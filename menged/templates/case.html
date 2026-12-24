@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% block demo %}{% if c.simulated %}<div class="demo">Demonstration data. This institution is invented.</div>{% endif %}{% endblock %}
+{% block main %}<h1>{{ c.name }}</h1><p class="soft">Started {{ c.created|ago }}</p>
+<section class="sign"><h2>{{ step[0] }}</h2><p>{{ step[1] }}</p>{% if c.live_client_id %}<p><code>{{ c.live_client_id }}</code></p>{% endif %}{% if step[2] %}<p><a class="btn" href="{{ url_for(step[2]) }}">Continue</a></p>{% endif %}</section>
+{% if c.launch_status=='returned' %}<div class="flash bad">FaydaVerse returned your go-live request: {{ c.launch_note }}</div>{% endif %}
+{{ p.road(c,spent,targets) }}
+<div class="two"><section class="card"><h2>Test checks</h2>{% for k,t in checks.items() %}<div class="tick {{ 'done' if conf[k] }}">{{ t }}<span class="soft">{{ '(done)' if conf[k] }}</span></div>{% endfor %}
+<p class="small"><a href="{{ url_for('web.build') }}">Open the build page</a></p></section>
+<section class="card"><h2>Watch out</h2>{% if stall.reasons %}<ul>{% for r in stall.reasons %}<li>{{ r.text }}</li>{% endfor %}</ul>{% else %}<p>Nothing is late.</p>{% endif %}</section></div>{% endblock %}

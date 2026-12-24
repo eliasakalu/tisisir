@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+
+{% block main %}<h1>Documents</h1>
+{% if locked %}<div class="flash good">{{ 'Accepted. Nothing more to do here.' if c.docs_status=='accepted' else 'With a reviewer. You cannot change these until they decide.' }}</div>{% endif %}
+{% if c.docs_status=='returned' %}<div class="flash bad">A reviewer returned these: {{ c.docs_note }}</div>{% endif %}
+<p class="soft small">This list is a working draft. FaydaVerse has not published an official one.</p>
+{% include "docs_body.html" %}{% endblock %}

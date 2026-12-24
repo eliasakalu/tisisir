@@ -1,0 +1,30 @@
+One planted mistake: exact cause, nothing extra: 35/35
+Two or three planted together: every cause found, nothing extra: 120/120
+Correct requests with no false alarm: 20/20
+Public report 1228: jwt_alg, jwt_jti (warning); the thread confirmed: signed with HS256 where the registered key was RS256 (named by a MOSIP maintainer)
+Public report 1643: jwt_aud, jwt_jti (warning); the thread confirmed: aud held an IP address and an older path, the server expected another address
+Public report 1133: jwt_jti (warning); the thread confirmed: nothing (the thread ends without a cause)
+
+questions_dev.yaml
+  covered questions answered correctly: 45/45
+  covered questions sent to a person:   0/45
+  covered questions answered wrongly:   0/45
+  uncovered questions sent to a person: 25/25
+
+questions_test.yaml
+  covered questions answered correctly: 19/30
+  covered questions sent to a person:   10/30
+  covered questions answered wrongly:   1/30
+  uncovered questions sent to a person: 14/15
+    miss: 'where can we find our client secret' wanted secret, got none
+    miss: 'error invalid_assertion keeps coming back' wanted invalid_assertion, got none
+    miss: 'it says invalid transaction after refreshing the page' wanted invalid_transaction, got none
+    miss: 'want customer names in amharic script' wanted amharic, got none
+    miss: 'is the user data encrypted' wanted userinfo_enc, got which_claims
+    miss: 'is it safe to put the private key in our git repository' wanted store_key, got none
+    miss: 'somebody stole our private key' wanted leaked, got none
+    miss: 'server time is wrong does it matter' wanted clock, got none
+    miss: 'biometric login for high value transfers' wanted otp_bio, got none
+    miss: 'what papers do you need from us' wanted documents, got none
+    miss: 'is a photo of the licence accepted' wanted scan, got none
+    miss: 'what are the support hours' wanted none, got assertion_life

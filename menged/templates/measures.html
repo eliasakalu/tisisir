@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% import "parts.html" as p with context %}
+{% macro n(v,unit) %}<div class="num">{{ '%.1f'|format(v) if v is not none else 'No data' }}</div><p class="soft small">{{ unit }}</p>{% endmacro %}
+{% block demo %}{% if sim %}<div class="demo">These numbers come from invented institutions. They are not results.</div>{% endif %}{% endblock %}
+{% block main %}<h1>Pilot measures</h1><p>The four measures in the challenge brief, taken from recorded events.</p>
+{% if any_sim %}<p>{% if sim %}<a href="{{ url_for('web.staff_measures') }}">Show real institutions</a>{% else %}<a href="{{ url_for('web.staff_measures',simulated=1) }}">Show the demonstration data</a>{% endif %}</p>{% endif %}
+<div class="two pair"><section class="card"><h2>Days from request to go-live</h2>{{ n(m.days,'median of '~m.live~' live institutions, against 14 today') }}</section>
+<section class="card"><h2>Complete the first time</h2><div class="num">{% if m.first_time[1] %}{{ m.first_time[0] }} of {{ m.first_time[1] }}{% else %}No data{% endif %}</div><p class="soft small">first submissions accepted</p></section>
+<section class="card"><h2>Questions per partner</h2>{{ n(m.questions,'across '~m.cases~' institutions') }}</section>
+<section class="card"><h2>Hours to an answer</h2>{{ n(m.answer_hours,'median, with '~m.auto[0]~' of '~m.auto[1]~' answered at once from the guide') }}</section></div>
+<section class="card"><h2>Days in each stage</h2><table><tr><th scope="col">Stage</th><th scope="col">Median days</th><th scope="col">Finished cases</th></tr>{% for k,v in m.stages.items() %}<tr><td>{{ k }}</td><td>{{ '%.1f'|format(v[0]) if v else 'No data' }}</td><td>{{ v[1] if v else 0 }}</td></tr>{% endfor %}</table></section>{% endblock %}

@@ -1,0 +1,25 @@
+rules:
+  - id: docs
+    when: ['docs_status != "accepted"']
+    finding: {title: Documents are not accepted yet, fix: "Finish the documents track."}
+  - id: signin
+    when: ['passed_signin == false']
+    finding: {title: No complete test sign-in yet, fix: "Run one full sign-in from your own app against the test service."}
+  - id: userinfo
+    when: ['passed_userinfo == false']
+    finding: {title: Your app has not read user details yet, fix: "Call userinfo with the access token after a test sign-in."}
+  - id: fresh
+    when: ['passed_fresh == false']
+    finding: {title: Only one successful sign-in so far, fix: "Sign in twice, so we can see that each request carries a new assertion."}
+  - id: warnings
+    when: ['passed_clean == false']
+    finding: {title: Your latest sign-in still has warnings, fix: "Open it on the build page and clear them. They cover state and assertion lifetime."}
+  - id: live_missing
+    when: ['live_redirect missing']
+    finding: {title: No live redirect address, fix: "Add the https address your live service will use."}
+  - id: live_https
+    when: ['live_https == false']
+    finding: {title: The live redirect address is not safe to use, fix: "It must use https and a real domain, not localhost."}
+  - id: security
+    when: ['security_contact missing']
+    finding: {title: No security contact, fix: "Add someone FaydaVerse can reach if there is an incident."}
