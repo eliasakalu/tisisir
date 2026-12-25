@@ -1,4 +1,0 @@
-{% extends "base.html" %}{% block demo %}<div class="demo">Test service with invented people. This is not Fayda.</div>{% endblock %}
-{% block main %}<form method="post" action="{{ url_for('sandbox.decision') }}" class="narrow card"><h1>Test sign-in</h1><p><code>{{ q.client_id }}</code> asks to {{ 'see' if ask else 'confirm who you are, with no personal details' }}{% if ask %} {{ ask|join(', ')|replace('_',' ') }}{% endif %}.</p>
-{% for k,v in q.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
-<label>Sign in as<select name="person">{% for k,x in people.items() %}<option value="{{ k }}">{{ x['name#en'] }}</option>{% endfor %}</select></label><div class="row"><button name="action" value="allow">Allow</button><button class="plain" name="action" value="cancel">Refuse</button></div></form>{% endblock %}

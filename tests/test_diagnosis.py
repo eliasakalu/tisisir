@@ -3,7 +3,7 @@ import json
 import jwt
 import pytest
 
-from menged import db, diagnose, engine, simulator
+from tisisir import db, diagnose, engine, simulator
 
 
 def practice(app, case_id, faults):

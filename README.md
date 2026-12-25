@@ -1,4 +1,4 @@
-# Menged (መንገድ, "road")
+# Tisisir (መንገድ, "road")
 
 An onboarding engineer for Fayda. It guides an institution from its first request to a live Fayda sign-in,
 finds the exact cause when a test fails, and leaves only the unusual cases to FaydaVerse staff.
@@ -13,24 +13,24 @@ prototype. It has never been connected to Fayda and holds no real data.
 ```bash
 python3 -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-flask --app menged demo                             # invented institutions, for showing people
-flask --app menged run --port 8000
+flask --app tisisir demo                             # invented institutions, for showing people
+flask --app tisisir run --port 8000
 ```
 
 Open http://localhost:8000. The `demo` command prints two accounts, one for an institution and one for staff.
-For a real start, skip `demo` and run `flask --app menged add-staff you@example.com "Your Name"`.
+For a real start, skip `demo` and run `flask --app tisisir add-staff you@example.com "Your Name"`.
 
 ## Five-minute demonstration
 
 1. Sign in as the institution. Documents and testing are both open, so neither waits for the other.
-2. **Build** → *Practise with a mistake* → Run it. Fayda would say only `invalid_assertion`. Menged names the claim and gives the code.
+2. **Build** → *Practise with a mistake* → Run it. Fayda would say only `invalid_assertion`. Tisisir names the claim and gives the code.
 3. **Read a log** → paste a case from `eval/public_logs.yaml`, which come from real forum reports.
 4. **Ask** something covered ("Is there a client secret?"), then something that is not ("What does each check cost?").
 5. Sign in as staff. The queue holds only what the rules could not settle.
 
 ## How each part answers the brief
 
-| What the pilot measures | What Menged does |
+| What the pilot measures | What Tisisir does |
 |---|---|
 | Days from request to go-live, against 14 | Runs paperwork and testing side by side |
 | Days in each stage | Times every stage, flags late ones and names who must act |
@@ -45,7 +45,7 @@ A bank needs to know that a diagnosis is right, and why. So rules decide, and ea
 The rule engine separates *missing* (we looked, it was not there) from *unknown* (we cannot tell), so a partial log
 never leads to a made-up cause. A language model is optional and off by default. It may only translate an approved
 answer, and its text is dropped if any code, number or address changes. The full documentation is
-[docs/Menged_Documentation.docx](docs/Menged_Documentation.docx).
+[docs/Tisisir_Documentation.docx](docs/Tisisir_Documentation.docx).
 
 ## What has been measured
 
@@ -71,11 +71,11 @@ Chapter 9 of the documentation lists what FaydaVerse must confirm and what is no
 
 | Variable | Meaning |
 |---|---|
-| `MENGED_URL` | Public address, for example `https://connect.example.et`. Also turns on secure cookies. |
-| `MENGED_DB` | Database file. Default `data/menged.db` |
-| `MENGED_SECRET` | Session secret. Created and stored in the database if unset |
-| `MENGED_BEHIND_PROXY` | Set to `1` only behind a proxy that sets `X-Forwarded-For` and `X-Forwarded-Proto` |
-| `MENGED_LLM_URL`, `_KEY`, `_MODEL` | Optional translation of answers |
+| `TISISIR_URL` | Public address, for example `https://connect.example.et`. Also turns on secure cookies. |
+| `TISISIR_DB` | Database file. Default `data/tisisir.db` |
+| `TISISIR_SECRET` | Session secret. Created and stored in the database if unset |
+| `TISISIR_BEHIND_PROXY` | Set to `1` only behind a proxy that sets `X-Forwarded-For` and `X-Forwarded-Proto` |
+| `TISISIR_LLM_URL`, `_KEY`, `_MODEL` | Optional translation of answers |
 
 ## Tests
 
@@ -86,4 +86,4 @@ pytest
 
 They include both connectors signing in over real HTTP, and one institution going from registration to live.
 
-Fonts: Overpass and Noto Serif Ethiopic, under the SIL Open Font License (texts in `menged/static`).
+Fonts: Overpass and Noto Serif Ethiopic, under the SIL Open Font License (texts in `tisisir/static`).

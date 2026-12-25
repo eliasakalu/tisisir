@@ -1,5 +1,0 @@
-{% extends "base.html" %}{% import "parts.html" as p with context %}
-{% block main %}<h1>Ask</h1><form method="post" class="card">{{ p.tok() }}<label>Your question<textarea name="q" class="short" required maxlength="1000"></textarea></label>
-{% if languages %}<label>Answer in<select name="language"><option>English</option><option>Amharic</option><option>Afaan Oromo</option><option>Tigrinya</option></select></label>{% endif %}<div class="row"><button>Ask</button></div></form>
-{% for q in qs %}<article class="card"><h2>{{ q.text }}</h2>{% if q.status=='waiting' %}<p><span class="tag wait">With a person</span> Our sources do not cover this, so FaydaVerse will answer. Asked {{ q.at|ago }}.</p>
-{% else %}<p>{{ q.answer }}</p><p class="small soft">Source: {{ p.source(q.source) }}</p>{% if q.answered_by=='guide' and q.helpful is none %}<form method="post" class="row" action="{{ url_for('web.ask_feedback',qid=q.id) }}">{{ p.tok() }}<button class="plain" name="helpful" value="yes">This answers it</button><button class="plain" name="helpful" value="no">Send to a person</button></form>{% endif %}{% endif %}</article>{% endfor %}{% endblock %}

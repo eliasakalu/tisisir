@@ -12,10 +12,11 @@ from urllib.parse import parse_qs, parse_qsl, urlsplit
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
+from conftest import new_database
 from test_portal import good_docs, state
 from werkzeug.serving import make_server
 
-from menged import create_app, db, progress
+from tisisir import create_app, db, progress
 
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT / "connectors/python"))
@@ -26,7 +27,7 @@ BACK = "http://localhost:5000/callback"
 
 @pytest.fixture
 def app(tmp_path):
-    a = create_app(DATABASE=str(tmp_path / "t.db"), TESTING=True)
+    a = create_app(DATABASE=new_database(tmp_path), TESTING=True)
     srv = make_server("127.0.0.1", 0, a, threaded=True)
     a.config["PUBLIC_URL"] = f"http://127.0.0.1:{srv.port}"
     t = threading.Thread(target=srv.serve_forever, daemon=True)
@@ -39,8 +40,8 @@ def app(tmp_path):
 def env(app, make):
     p = make()
     k = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(rsa.generate_private_key(public_exponent=65537, key_size=2048)))
-    p.post("/case/key", jwk=json.dumps({x: k[x] for x in ("kty", "n", "e")}))
-    p.post("/case/redirects", redirects=BACK)
+    p.post("/key", jwk=json.dumps({x: k[x] for x in ("kty", "n", "e")}))
+    p.post("/redirects", redirects=BACK)
     b = app.config["PUBLIC_URL"] + "/sandbox"
     return p, {"FAYDA_CLIENT_ID": p.client_id, "FAYDA_PRIVATE_KEY_BASE64": base64.b64encode(json.dumps({"keys": [k]}).encode()).decode(),
                "FAYDA_REDIRECT_URI": BACK, "FAYDA_AUTHORIZE_URL": b + "/authorize", "FAYDA_TOKEN_URL": b + "/oauth/v2/token",
@@ -103,22 +104,23 @@ def test_node_connector(app, env):
 def test_from_registration_to_live(app, env, staff):
     p, e = env
     good_docs(p)
-    p.post("/case/submit")
+    p.post("/submit")
     f = py(e)
     for _ in range(2):
         url, st, ver = f.login_url()
         f.finish({k: v[0] for k, v in parse_qs(urlsplit(approve(app, url)).query).items()}, st, ver)
     with app.app_context():
         assert all(progress.conformance(p.case_id).values())
-    bad = p.post("/case/launch", go="1", live_redirect="http://localhost/cb", security_contact="sec@bank.et")
-    assert "not safe to use" in bad.text and state(app, p)["launch_status"] == "none"
-    p.post("/case/launch", go="1", live_redirect="https://bank.et/cb", security_contact="sec@bank.et")
+    go = lambda url: p.post("/launch", go=True, live_redirect=url, security_contact="sec@bank.et")  # noqa: E731
+    assert go("http://localhost/cb").status_code == 409 and state(app, p)["launch_status"] == "none"
+    assert "not safe to use" in p.get("/case").text
+    assert go("https://bank.et/cb").status_code == 200 and state(app, p)["launch_status"] == "requested"
+    approve_url = f"/staff/cases/{p.case_id}/launch"
+    assert staff.post(approve_url, accept=True, live_client_id="").status_code == 400   # never live without an ID from FaydaVerse
     assert state(app, p)["launch_status"] == "requested"
-    staff.post(f"/staff/case/{p.case_id}/launch", decision="accept", live_client_id="")
-    assert state(app, p)["launch_status"] == "requested"   # never live without an ID from FaydaVerse
-    staff.post(f"/staff/case/{p.case_id}/launch", decision="accept", live_client_id="live-123")
-    assert "You are live on Fayda" in p.get("/case").text
+    staff.post(approve_url, accept=True, live_client_id="live-123")
+    assert p.get("/case").json["next"]["title"] == "You are live on Fayda"
     with app.app_context():
-        m = progress.measures(0)
+        m = progress.measures()
         assert m["live"] == 1 and m["first_time"] == (1, 1)
-        assert db.one("SELECT COUNT(*) n FROM history WHERE simulated=0")["n"] == 4
+        assert db.one("SELECT COUNT(*) n FROM history")["n"] == 4

@@ -1,3 +1,0 @@
-{% extends "base.html" %}{% import "parts.html" as p with context %}
-{% block main %}<div class="narrow card"><h1>{{ {400:'That did not work',403:'This page is not for your account',404:'Page not found',413:'That file is too large',429:'Too many attempts'}[e.code] }}</h1>
-<p>{% if e.code in (400,429) %}{{ e.description }}{% elif e.code==413 %}Files can be up to 5 MB.{% else %}Check the address, or go back to the start.{% endif %}</p><a class="btn" href="{{ url_for('web.home') }}">Go to the start</a></div>{% endblock %}

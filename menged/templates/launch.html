@@ -1,6 +1,0 @@
-{% extends "base.html" %}{% import "parts.html" as p with context %}
-{% block main %}<h1>Go live</h1>{% if c.launch_status=='live' %}<div class="flash good">You are live. Client ID: {{ c.live_client_id }}</div>{% elif c.launch_status=='requested' %}<div class="flash good">Sent. FaydaVerse makes the final decision.</div>{% else %}
-{% if c.launch_status=='returned' %}<div class="flash bad">Returned: {{ c.launch_note }}</div>{% endif %}
-<form method="post" class="card">{{ p.tok() }}<label>Live redirect address<small>Must use https.</small><input name="live_redirect" type="url" value="{{ c.live_redirect or '' }}"></label><label>Security contact<small>Email or phone to reach in an incident.</small><input name="security_contact" value="{{ c.security_contact or '' }}"></label>
-<div class="row"><button class="plain">Save</button><button name="go" value="1" {{ 'disabled' if blockers }}>Ask to go live</button></div></form>
-{% if blockers %}<section class="card"><h2>Still to do</h2><ul class="list">{% for b in blockers %}<li><h3>{{ b.title }}</h3><p>{{ b.fix }}</p></li>{% endfor %}</ul></section>{% endif %}{% endif %}{% endblock %}

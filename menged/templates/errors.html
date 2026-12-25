@@ -1,3 +1,0 @@
-{% extends "base.html" %}{% import "parts.html" as p with context %}
-{% block main %}<h1>Error guide</h1><p>What each Fayda error code means, what can cause it and how to clear it. For the exact cause, send the same request to the test service or paste your log.</p>
-{% for code,e in errors.items() %}<article class="card" id="{{ code }}"><div class="split"><h2><code>{{ code }}</code></h2><span class="tag">{{ e.step|capitalize }}</span></div><p>{{ e.means }}</p><h3>Possible causes</h3><ul>{% for c in e.causes %}<li>{{ c }}</li>{% endfor %}</ul><h3>Steps</h3><ol>{% for s in e.steps %}<li>{{ s }}</li>{% endfor %}</ol></article>{% endfor %}{% endblock %}

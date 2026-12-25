@@ -1,4 +1,4 @@
-from menged import knowledge, llm
+from tisisir import knowledge, llm
 
 
 def test_answers_name_a_source_and_unknowns_are_refused(app):
@@ -22,6 +22,6 @@ def test_rewording_is_dropped_when_a_detail_changes():
 
 
 def test_model_failure_keeps_the_approved_answer(monkeypatch):
-    monkeypatch.setenv("MENGED_LLM_URL", "http://127.0.0.1:9/none")
-    monkeypatch.setenv("MENGED_LLM_MODEL", "x")
+    monkeypatch.setenv("TISISIR_LLM_URL", "http://127.0.0.1:9/none")
+    monkeypatch.setenv("TISISIR_LLM_MODEL", "x")
     assert llm.reword("Use RS256.", "Amharic") == ("Use RS256.", False)

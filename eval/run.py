@@ -10,7 +10,7 @@ import yaml
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE.parent))
-from menged import create_app, db, diagnose, knowledge, simulator  # noqa: E402
+from tisisir import create_app, db, diagnose, knowledge, simulator  # noqa: E402
 
 app = create_app(DATABASE=tempfile.mkdtemp() + "/e.db", PUBLIC_URL="http://localhost")
 # Mistakes that can sit in one request without hiding or cancelling each other.

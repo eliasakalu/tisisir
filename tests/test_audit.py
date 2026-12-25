@@ -7,7 +7,7 @@ import pytest
 from conftest import pdf, upload
 from test_portal import PURPOSE, good_docs, state
 
-from menged import db, diagnose, documents, knowledge, progress
+from tisisir import db, diagnose, documents, knowledge, progress
 
 CASE = {"name": "Abay Test Bank", "tin": "0012345678", "licence_no": "BSD/014/2025", "kind": "bank", "purpose": ""}
 T = date(2026, 12, 25)
@@ -40,7 +40,7 @@ def test_every_error_code_has_a_full_guide(app):
         assert diagnose.read_log('{"error":"%s"}' % code)["guide"] == e
         with app.app_context():
             assert knowledge.answer(f"we keep getting {code}, why?")["id"] == code
-    assert app.test_client().get("/errors").status_code == 200
+    assert len(app.test_client().get("/api/errors").json["errors"]) == len(diagnose.ERRORS)
 
 
 def test_every_error_the_test_service_sends_is_in_the_guide():
@@ -73,22 +73,22 @@ def test_a_wrong_check_can_be_disputed(app, make, staff):
     p = make()
     good_docs(p)
     upload(p, "data_protection", pdf("ABTB keeps as little customer data as it can and deletes it"))
-    p.post("/case/submit")
+    p.post("/submit")
     assert state(app, p)["docs_status"] == "draft"
-    p.post("/case/dispute/data_protection", why="The document uses our registered short name")
-    p.post("/case/submit")
+    p.post("/documents/data_protection/dispute", why="The document uses our registered short name")
+    p.post("/submit")
     assert state(app, p)["docs_status"] == "submitted"
-    assert "registered short name" in staff.get(f"/staff/case/{p.case_id}").text
-    assert p.post("/case/dispute/data_protection", why="too late to change this").status_code == 400
+    assert "registered short name" in staff.get(f"/staff/cases/{p.case_id}").text
+    assert p.post("/documents/data_protection/dispute", why="too late to change this").status_code == 409
 
 
 def test_a_new_upload_clears_the_objection(app, make):
     p = make()
     good_docs(p)
     upload(p, "tin_certificate", pdf("Another bank taxpayer certificate TIN 111"))
-    p.post("/case/dispute/tin_certificate", why="This is really our certificate")
+    p.post("/documents/tin_certificate/dispute", why="This is really our certificate")
     upload(p, "tin_certificate", pdf("Another bank taxpayer certificate TIN 111"))
-    p.post("/case/submit")
+    p.post("/submit")
     assert state(app, p)["docs_status"] == "draft"
 
 
@@ -105,8 +105,8 @@ def test_a_new_key_needs_new_test_results(app, make):
 def test_asking_for_undeclared_details_is_a_warning(app, make):
     import json
     p = make()
-    p.post("/case/profile", name="Abay Test Bank", purpose=PURPOSE, claims=["name"])
-    p.post("/case/redirects", redirects="https://bank.test/cb")
+    p.post("/profile", name="Abay Test Bank", purpose=PURPOSE, claims=["name"])
+    p.post("/redirects", redirects="https://bank.test/cb")
     q = {"client_id": p.client_id, "redirect_uri": "https://bank.test/cb", "response_type": "code", "scope": "openid", "state": "s",
          "code_challenge": "c", "code_challenge_method": "S256"}
     for asked, want in ((["name"], []), (["name", "address"], ["undeclared_claims"])):
@@ -115,17 +115,3 @@ def test_asking_for_undeclared_details_is_a_warning(app, make):
         with app.app_context():
             f = json.loads(db.one("SELECT findings FROM traces ORDER BY id DESC LIMIT 1")["findings"])
         assert [x["code"] for x in f] == want
-
-
-def test_an_older_database_is_upgraded(tmp_path):
-    from menged import create_app
-    path = str(tmp_path / "old.db")
-    db.init(path)
-    c = db.connect(path)
-    c.execute("ALTER TABLE documents DROP COLUMN dispute")
-    c.execute("ALTER TABLE clients DROP COLUMN key_at")
-    c.commit()
-    c.close()
-    create_app(DATABASE=path)
-    c = db.connect(path)
-    assert "dispute" in {r["name"] for r in c.execute("PRAGMA table_info(documents)")}

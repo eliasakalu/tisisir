@@ -1,0 +1,2 @@
+{% set title="Sign-in link problem" %}{% extends "base.html" %}{% block main %}<div class="box"><h1>This sign-in link does not work</h1><p>The test service answered <code>{{ error }}</code>.</p></div>
+{% for f in findings %}<div class="box"><h2>{{ f.title }}</h2><p>{{ f.why }}</p><p><strong>Fix:</strong> {{ f.fix }}</p></div>{% endfor %}{% endblock %}

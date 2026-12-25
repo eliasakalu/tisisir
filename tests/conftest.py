@@ -1,29 +1,43 @@
 import io
-import re
+import os
 
 import pytest
 from werkzeug.security import generate_password_hash
 
-from menged import create_app, db
+from tisisir import create_app, db
+
+PG = os.environ.get("TEST_DATABASE_URL")
+
+
+def new_database(tmp_path):
+    """A clean database for each test: Postgres when TEST_DATABASE_URL is set, otherwise SQLite."""
+    if not PG:
+        return str(tmp_path / "t.db")
+    c = db.connect(PG)
+    c.execute("DROP SCHEMA public CASCADE")
+    c.execute("CREATE SCHEMA public")
+    c.commit()
+    c.close()
+    return PG
 
 
 @pytest.fixture
 def app(tmp_path):
-    return create_app(DATABASE=str(tmp_path / "t.db"), TESTING=True, PUBLIC_URL="http://localhost")
+    return create_app(DATABASE=new_database(tmp_path), TESTING=True, PUBLIC_URL="http://localhost")
 
 
 class Person:
     def __init__(self, app):
         self.c = app.test_client()
 
+    def headers(self):
+        return {"X-CSRF-Token": self.c.get("/api/session").json["csrf"]}
+
     def post(self, url, **data):
-        self.c.get("/login")
-        with self.c.session_transaction() as s:
-            data["csrf"] = s.get("csrf", "")
-        return self.c.post(url, data=data, follow_redirects=True)
+        return self.c.post("/api" + url, json=data, headers=self.headers())
 
     def get(self, url):
-        return self.c.get(url, follow_redirects=True)
+        return self.c.get("/api" + url)
 
 
 @pytest.fixture
@@ -44,7 +58,7 @@ def staff(app):
     with app.app_context():
         db.do("INSERT INTO users(email,name,pw,role) VALUES('s@f.test','Reviewer',?,'staff')", generate_password_hash("long-password"))
     p = Person(app)
-    p.post("/login", email="s@f.test", password="long-password")
+    assert p.post("/login", email="s@f.test", password="long-password").status_code == 200
     return p
 
 
@@ -59,8 +73,4 @@ def pdf(*lines):
 
 
 def upload(p, doc, data, name="file.pdf"):
-    return p.post(f"/case/upload/{doc}", file=(io.BytesIO(data), name))
-
-
-def text(html):
-    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+    return p.c.post(f"/api/documents/{doc}", data={"file": (io.BytesIO(data), name)}, headers=p.headers())

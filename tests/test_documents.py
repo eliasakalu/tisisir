@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 from conftest import pdf
 
-from menged import documents as d
+from tisisir import documents as d
 
 T = date(2026, 12, 25)
 CASE = {"name": "Abay Test Bank S.C.", "tin": "0012345678", "licence_no": "BSD/014/2025", "kind": "bank", "purpose": ""}
