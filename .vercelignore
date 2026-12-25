@@ -1,0 +1,9 @@
+frontend
+tests
+eval
+docs
+data
+.venv
+*.env
+.env*
+Dockerfile

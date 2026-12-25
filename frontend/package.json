@@ -1,5 +1,5 @@
 {
-	"name": "frontend",
+	"name": "tisisir-site",
 	"version": "0.0.1",
 	"private": true,
 	"type": "module",
@@ -9,11 +9,11 @@
 	},
 	"scripts": {
 		"dev": "vite dev",
-		"build": "vite build",
+		"build": "vite build && node -e \"require('fs').copyFileSync('../public/app.html','../tisisir/site.html')\"",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
+		"test": "playwright test"
 	},
 	"devDependencies": {
 		"@axe-core/playwright": "^4.14.1",
@@ -22,7 +22,6 @@
 		"@fontsource/noto-sans-ethiopic": "^5.3.1",
 		"@lucide/svelte": "^1.96.0",
 		"@playwright/test": "^1.66.1",
-		"@sveltejs/adapter-auto": "^8.0.1",
 		"@sveltejs/adapter-static": "^4.0.2",
 		"@sveltejs/kit": "^3.2.0",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",

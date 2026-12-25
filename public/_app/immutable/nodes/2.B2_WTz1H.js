@@ -1,0 +1,1 @@
+import{C as e,O as i,k as n,z as r}from"../chunks/CqFFs7Wu.js";import{t}from"../chunks/CH9bqKjK.js";function a(a,o){t(a,{role:`partner`,children:(t,a)=>{var s=n(),c=r(s);e(c,()=>o.children),i(t,s)},$$slots:{default:!0}})}export{a as component};

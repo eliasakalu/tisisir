@@ -1,89 +1,101 @@
-# Tisisir (መንገድ, "road")
+# Tisisir (ትስስር, "linkage")
 
-An onboarding engineer for Fayda. It guides an institution from its first request to a live Fayda sign-in,
-finds the exact cause when a test fails, and leaves only the unusual cases to FaydaVerse staff.
+Tisisir helps a bank, agency or company connect to Fayda sign-in. It names the exact cause of a failed test, checks
+documents on upload, and shows who has to act.
 
-Built for KAMA 2026, challenge FaydaVerse-02, "Institutions connected in days". This is an independent
-prototype. It has never been connected to Fayda and holds no real data.
+Built for KAMA 2026, challenge FaydaVerse-02, "Institutions connected in days". This is an independent prototype. It has
+never been connected to Fayda and holds no real data.
 
 ![Progress page](docs/screens/progress.png)
 
-## Run it
+## Run it on your computer
 
 ```bash
-python3 -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
+python3 -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-flask --app tisisir demo                             # invented institutions, for showing people
-flask --app tisisir run --port 8000
+python app.py
 ```
 
-Open http://localhost:8000. The `demo` command prints two accounts, one for an institution and one for staff.
-For a real start, skip `demo` and run `flask --app tisisir add-staff you@example.com "Your Name"`.
+Open http://localhost:8000. Choose **Open an example workspace** to try it as a bank and as a reviewer. No account is
+needed. The website is already built, so Node.js is not required to run it.
 
-## Five-minute demonstration
+## Put it on Vercel
 
-1. Sign in as the institution. Documents and testing are both open, so neither waits for the other.
-2. **Build** → *Practise with a mistake* → Run it. Fayda would say only `invalid_assertion`. Tisisir names the claim and gives the code.
-3. **Read a log** → paste a case from `eval/public_logs.yaml`, which come from real forum reports.
-4. **Ask** something covered ("Is there a client secret?"), then something that is not ("What does each check cost?").
-5. Sign in as staff. The queue holds only what the rules could not settle.
+```bash
+npx vercel login
+npx vercel                           # accept the suggested settings
+npx vercel install neon              # free Postgres database; connect it to this project
+npx vercel --prod                    # deploy again so the site can use the database
+```
 
-## How each part answers the brief
+Until a database is connected, the public pages work and accounts are switched off. Then create a reviewer:
 
-| What the pilot measures | What Tisisir does |
+```bash
+npx vercel env pull .env.local --environment=production
+set -a; source .env.local; set +a
+flask --app tisisir add-staff you@example.com "Your Name"
+```
+
+`.env.local` holds the database password. Git ignores it. Delete it when you are done.
+
+Using your own domain? Add `TISISIR_URL=https://your-domain` in the Vercel project settings, and deploy again.
+
+## Change the website
+
+```bash
+cd frontend
+npm install
+npm run dev                          # needs `python app.py` running in another terminal
+npm run build                        # writes public/ and tisisir/site.html; commit both
+```
+
+## How it is built
+
+| Part | Purpose |
 |---|---|
-| Days from request to go-live, against 14 | Runs paperwork and testing side by side |
-| Days in each stage | Times every stage, flags late ones and names who must act |
-| Requests complete the first time | Checks documents on upload and blocks submission until they pass |
-| Questions per partner, and speed of answers | Answers from sourced entries at once, and sends the rest to a person |
+| `frontend/` | SvelteKit website. It shows what the API returns and decides nothing |
+| `tisisir/api.py` | JSON API: accounts, documents, tests, questions and staff decisions |
+| `tisisir/sandbox.py` | Test sign-in service that follows the public eSignet specification |
+| `tisisir/diagnose.py`, `rules/` | Finds causes from facts, with rules that staff can read |
+| `tisisir/kb/` | Sourced answers and the guide to every error code |
+| `tisisir/db.py` | SQLite on your computer, Postgres when hosted |
+| `connectors/` | Python and Node.js clients, each with a small sample app |
 
-The staff **Measures** page calculates all four from recorded events.
-
-## Why rules, and where a language model fits
-
-A bank needs to know that a diagnosis is right, and why. So rules decide, and each result lists the facts behind it.
-The rule engine separates *missing* (we looked, it was not there) from *unknown* (we cannot tell), so a partial log
-never leads to a made-up cause. A language model is optional and off by default. It may only translate an approved
-answer, and its text is dropped if any code, number or address changes. The full documentation is
-[docs/Tisisir_Documentation.docx](docs/Tisisir_Documentation.docx).
+The full documentation is [docs/Tisisir_Documentation.docx](docs/Tisisir_Documentation.docx).
 
 ## What has been measured
 
-Full output is in [eval/RESULTS.txt](eval/RESULTS.txt). Run `python eval/run.py` to repeat it.
-
 | Test | Result |
 |---|---|
+| Automated tests, on SQLite and on Postgres | 107 of 107 |
+| Browser tests, including both sample apps signing in | 8 of 8 |
 | One planted mistake: exact cause, nothing extra | 35 of 35 |
-| Two or three planted together: all found, nothing extra | 120 of 120 |
+| Two or three planted together | 120 of 120 |
 | Correct requests with no false alarm | 20 of 20 |
 | Public forum failures with a confirmed cause | 2 of 2 named |
 | New questions our entries cover | 22 of 30 right, 5 sent to a person, 3 wrong |
 | New questions they do not cover: sent to a person | 14 of 15 |
 
 The planted mistakes and the rules have the same author, so these figures show that the rules are consistent, not that
-they cover every real failure. No effect on the 14 days has been measured. Demonstration figures are invented.
+they cover every real failure. No effect on the 14 days has been measured.
 
-## Before real use
+## Tests
 
-Chapter 9 of the documentation lists what FaydaVerse must confirm and what is not built.
+```bash
+pip install -r requirements-dev.txt && pytest
+TEST_DATABASE_URL=postgresql://... pytest      # erases that database
+cd frontend && npx playwright install chromium && npm test
+```
 
 ## Settings
 
 | Variable | Meaning |
 |---|---|
-| `TISISIR_URL` | Public address, for example `https://connect.example.et`. Also turns on secure cookies. |
-| `TISISIR_DB` | Database file. Default `data/tisisir.db` |
+| `DATABASE_URL` | Postgres address. Without it, a file in `data/` is used |
+| `TISISIR_URL` | Public address. Found automatically on Vercel |
 | `TISISIR_SECRET` | Session secret. Created and stored in the database if unset |
-| `TISISIR_BEHIND_PROXY` | Set to `1` only behind a proxy that sets `X-Forwarded-For` and `X-Forwarded-Proto` |
+| `TISISIR_BEHIND_PROXY` | Set to `1` only behind your own trusted proxy |
 | `TISISIR_LLM_URL`, `_KEY`, `_MODEL` | Optional translation of answers |
 
-## Tests
-
-```bash
-pip install -r requirements-dev.txt
-pytest
-```
-
-They include both connectors signing in over real HTTP, and one institution going from registration to live.
-
-Fonts: Overpass and Noto Serif Ethiopic, under the SIL Open Font License (texts in `tisisir/static`).
+Fonts: Schibsted Grotesk, JetBrains Mono and Noto Sans Ethiopic, under the SIL Open Font License. Icons: Lucide, ISC.

@@ -3,7 +3,7 @@ import secrets
 import tempfile
 from pathlib import Path
 
-from flask import Flask, g, request, send_from_directory
+from flask import Flask, g, request, send_file, send_from_directory
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import db
@@ -78,7 +78,8 @@ def create_app(**over):
             return r
         if path.startswith("_app/"):
             return "Not found", 404
-        return send_from_directory(root, "app.html")
+        # A copy lives inside the package, because Vercel may leave public/ out of the function.
+        return send_file(Path(__file__).parent / "site.html", max_age=0)
 
     from . import cli
     cli.register(app)
